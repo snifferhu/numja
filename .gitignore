@@ -1,0 +1,22 @@
+# Build outputs
+target/
+dist/
+out/
+*.class
+.idea/
+*.iml
+
+# Local Maven repository used when the default ~/.m2 is read-only
+.m2-repo/
+
+# Generated test inputs (large, reproducible from seeds)
+test/data/
+
+# Python caches
+__pycache__/
+*.pyc
+
+# Internal working notes — do not publish.
+# These docs contain internal context and conversation excerpts.
+# Curate a document before moving it out of this rule and into the public tree.
+/docs/
