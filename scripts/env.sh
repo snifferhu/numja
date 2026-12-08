@@ -21,10 +21,10 @@ resolve_java_home() {
     if command -v readlink >/dev/null 2>&1 && readlink -f "$java_bin" >/dev/null 2>&1; then
       candidate="$(dirname "$(dirname "$(readlink -f "$java_bin")")")"
     else
-      die "JAVA_HOME is not set and the JDK location could not be resolved. Set JAVA_HOME to a JDK 21+ installation."
+      die "JAVA_HOME is not set and the JDK location could not be resolved. Set JAVA_HOME to a JDK 22+ installation."
     fi
   else
-    die "Java not found. Install JDK 21+ and set JAVA_HOME."
+    die "Java not found. Install JDK 22+ and set JAVA_HOME."
   fi
   version="$("$candidate/bin/java" -version 2>&1 | head -n 1)"
   raw="${version#*\"}"
@@ -33,8 +33,8 @@ resolve_java_home() {
   if [[ -z "$major" ]]; then
     major=0
   fi
-  if (( major < 21 )); then
-    die "JDK 21+ required but found: $version. Set JAVA_HOME to a JDK 21+ installation."
+  if (( major < 22 )); then
+    die "JDK 22+ required but found: $version. Set JAVA_HOME to a JDK 22+ installation."
   fi
   printf '%s\n' "$candidate"
 }

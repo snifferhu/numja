@@ -12,50 +12,62 @@ test/
 │       ├── NormalRandomTest.java
 │       ├── NumjaMathTest.java
 │       ├── CloudModelTest.java
-│       └── compare/
-│           ├── CompareMain.java      reads Python-generated inputs, writes outputs
-│           └── BenchmarkMain.java    Java side of the latency benchmark
+│       ├── RepresentationComparisonTest.java   public API vs preallocated vs off-heap
+│       ├── compare/CompareMain.java            reads Python inputs, writes outputs
+│       └── bench/RepresentationBenchmark.java  JMH benchmark (three representations)
 ├── numpy/                 Python reference + comparison harness
 │   ├── env.py             environment capture
 │   ├── correctness.py     NumPy reference, invokes CompareMain, compares
-│   └── benchmark.py       NumPy timing, invokes BenchmarkMain, merges results
+│   └── benchmark.py       runs JMH + NumPy timing, merges results
 ├── data/                  generated inputs (git-ignored)
 ├── results/               recorded results (committed)
 ├── run-all.sh             one-command runner
 └── README.md
 ```
 
+The off-heap and preallocated kernels under test live in
+`src/main/java/io/github/snifferhu/numja/internal/` and are experimental; the
+public API remains `double[]`-only.
+
 ## Run everything
 
 ```bash
-./test/run-all.sh            # full benchmark, tiers 1e4 .. 1e8
-./test/run-all.sh --quick    # tiers up to 1e6, one repetition
+./test/run-all.sh            # unit tests, NumPy correctness, full JMH benchmark
+./test/run-all.sh --quick    # tiers up to 1e6, one short JMH iteration
 ```
 
-Requirements: JDK 21+, Maven 3.9+, Python 3.10+ with NumPy.
+Requirements: JDK 22+, Maven 3.9+, Python 3.10+ with NumPy.
+
+`run-all.sh` builds `target/bench-classpath.txt` (JMH dependencies are test
+scoped) and passes it to the Python harness.
 
 ## What is compared
 
 - **Element-wise correctness** (`sqrt`, `exp`, `add`, `sub`, `mul`, `div`,
   `pow`, `mean`, `var`, backward cloud generator): the same deterministic
-  inputs are evaluated by NumPy and by numja; the maximum absolute error must
-  be below `1e-6`.
+  inputs are evaluated by NumPy and by numja. A check passes when
+  `np.allclose(reference, actual, rtol=1e-12, atol=1e-6)`; the report lists
+  both max absolute and max relative error.
 - **Statistical correctness** (`randn`, forward cloud generator): the two
   libraries use different RNG algorithms, so individual draws cannot match.
   The harness compares the first two moments of both libraries instead
   (mean / standard deviation for `randn`; mean / variance for the forward
   cloud generator).
-- **Latency**: median wall-clock time of the same operations at five sizes,
-  with output allocation included. GC and allocation effects are part of the
-  measurement; see the caveats in [results/benchmark.md](results/benchmark.md).
-  Phase 1 is deliberately unoptimised scalar Java; these numbers are the
-  baseline that later phases must beat.
+- **Representation correctness**: public `double[]` API, preallocated
+  `double[]` kernels, and off-heap `MemorySegment` kernels are checked to be
+  bit-identical (JUnit).
+- **Latency**: JMH average time for the three Java representations, and median
+  wall-clock time for NumPy in a separate process. JMH runs one fork with a
+  single warm-up and two short measurement iterations per benchmark; see the
+  caveats in [results/benchmark.md](results/benchmark.md). Phase 1 is
+  deliberately unoptimised scalar Java; these numbers are the baseline that
+  later phases must beat.
 
 ## Results
 
-- [results/correctness.md](results/correctness.md) - per-case pass/fail and errors
+- [results/correctness.md](results/correctness.md) - per-case abs/rel errors and pass/fail
 - [results/correctness.json](results/correctness.json) - machine-readable report
-- [results/benchmark.md](results/benchmark.md) - latency table and crossover points
+- [results/benchmark.md](results/benchmark.md) - JMH + NumPy tables, representation comparison, crossover
 - [results/benchmark.csv](results/benchmark.csv) - raw measurements
 - [results/unit-tests.md](results/unit-tests.md) - JUnit summary
 - [results/environment.json](results/environment.json) - machine/JDK/NumPy versions

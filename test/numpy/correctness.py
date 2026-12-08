@@ -21,7 +21,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import env as env_mod  # noqa: E402
 
-TOLERANCE = 1e-6
+ATOL = 1e-6
+RTOL = 1e-12
 CLOUD_N = 1_000_000
 RANDN_N = 1_000_000
 FORWARD_EX, FORWARD_EN, FORWARD_HE = 5.0, 1.5, 0.3
@@ -126,14 +127,23 @@ def elementwise_result(op: str, n: int, reference: np.ndarray, actual: np.ndarra
             "note": "shape mismatch: " + str(reference.shape) + " vs " + str(actual.shape),
         }
     difference = np.abs(reference - actual)
-    max_error = float(np.nanmax(difference)) if difference.size else 0.0
+    max_abs = float(np.nanmax(difference)) if difference.size else 0.0
+    denominator = np.abs(reference)
+    nonzero = denominator > 0.0
+    max_rel = (
+        float(np.nanmax(difference[nonzero] / denominator[nonzero]))
+        if np.any(nonzero)
+        else 0.0
+    )
     finite = bool(np.all(np.isfinite(actual)))
+    close = bool(np.allclose(reference, actual, rtol=RTOL, atol=ATOL, equal_nan=False))
     return {
         "op": op,
         "n": n,
         "kind": "elementwise",
-        "max_abs_error": max_error,
-        "pass": bool(max_error <= TOLERANCE and finite),
+        "max_abs_error": max_abs,
+        "max_rel_error": max_rel,
+        "pass": bool(close and finite),
         "note": "" if finite else "non-finite values in Java output",
     }
 
@@ -195,13 +205,22 @@ def backward_result(samples: np.ndarray, actual: np.ndarray) -> dict:
     variance = float(samples.var(ddof=1))
     he = float(math.sqrt(max(0.0, variance - en * en)))
     reference = np.array([ex, en, he])
-    max_error = float(np.max(np.abs(reference - actual)))
+    difference = np.abs(reference - actual)
+    max_abs = float(np.max(difference))
+    denominator = np.abs(reference)
+    nonzero = denominator > 0.0
+    max_rel = (
+        float(np.max(difference[nonzero] / denominator[nonzero]))
+        if np.any(nonzero)
+        else 0.0
+    )
     return {
         "op": "backward_cloud",
         "n": int(samples.size),
         "kind": "elementwise",
-        "max_abs_error": max_error,
-        "pass": bool(max_error <= TOLERANCE),
+        "max_abs_error": max_abs,
+        "max_rel_error": max_rel,
+        "pass": bool(np.allclose(reference, actual, rtol=RTOL, atol=ATOL, equal_nan=False)),
         "note": "Ex/En/He recovered from identical samples",
     }
 
@@ -216,32 +235,49 @@ def render_markdown(results: list[dict], environment: dict, out: Path) -> None:
         "- Java: " + environment["java"],
         "- Python: " + environment["python"] + " / NumPy " + environment["numpy"],
         "- CPU: " + environment["cpu"] + " (" + str(environment["cpu_count"]) + " cores)",
-        "- Tolerance: max absolute error < " + format(TOLERANCE, "g"),
+        "- Tolerance: |delta| <= " + format(ATOL, "g") + " + " + format(RTOL, "g")
+        + " * |reference| (np.allclose)",
         "",
-        "## Results",
+        "## Element-wise (deterministic inputs)",
         "",
-        "| Op | Kind | n | Metric | Pass |",
-        "|---|---|---:|---|---|",
+        "| Op | n | max abs | max rel | Pass |",
+        "|---|---:|---:|---:|---|",
     ]
     for row in results:
-        if row["kind"] == "elementwise":
-            metric = "max abs err = " + format(row["max_abs_error"], ".3e")
-        elif row["op"] == "randn":
+        if row["kind"] != "elementwise":
+            continue
+        lines.append(
+            "| " + row["op"] + " | " + format(row["n"], ",")
+            + " | " + format(row["max_abs_error"], ".3e")
+            + " | " + format(row["max_rel_error"], ".3e")
+            + " | " + ("PASS" if row["pass"] else "FAIL") + " |"
+        )
+    lines += [
+        "",
+        "## Statistical (RNG-based; moments compared with NumPy)",
+        "",
+        "| Op | n | metric | Pass |",
+        "|---|---:|---|---|",
+    ]
+    for row in results:
+        if row["kind"] != "statistical":
+            continue
+        if row["op"] == "randn":
             metric = (
                 "mean d=" + format(row["mean"] - row["reference_mean"], ".2e")
                 + ", std d=" + format(row["std"] - row["reference_std"], ".2e")
             )
-        elif row["op"] == "forward_cloud":
+        else:
             metric = (
                 "mean d=" + format(row["mean"] - row["reference_mean"], ".2e")
-                + ", var rel d=" + format(abs(row["variance"] - row["reference_variance"]) / row["reference_variance"], ".2e")
+                + ", var rel d=" + format(
+                    abs(row["variance"] - row["reference_variance"]) / row["reference_variance"],
+                    ".2e",
+                )
             )
-        else:
-            metric = "n/a"
-        mark = "PASS" if row["pass"] else "FAIL"
         lines.append(
-            "| " + row["op"] + " | " + row["kind"] + " | " + format(row["n"], ",")
-            + " | " + metric + " | " + mark + " |"
+            "| " + row["op"] + " | " + format(row["n"], ",") + " | " + metric
+            + " | " + ("PASS" if row["pass"] else "FAIL") + " |"
         )
     passed = sum(1 for row in results if row["pass"])
     lines += [
@@ -249,8 +285,8 @@ def render_markdown(results: list[dict], environment: dict, out: Path) -> None:
         "**" + str(passed) + "/" + str(len(results)) + " checks passed.**",
         "",
         "Element-wise checks compare the same deterministic inputs. Random generators",
-        "(randn, forward cloud) are checked statistically because NumPy and numja use",
-        "different RNG algorithms.",
+        "(randn, forward cloud) are compared by their first two moments because NumPy",
+        "and numja use different RNG algorithms.",
         "",
     ]
     out.write_text("\n".join(lines), encoding="utf-8")
@@ -301,7 +337,8 @@ def main() -> int:
 
     passed = sum(1 for row in results if row["pass"])
     report = {
-        "tolerance": TOLERANCE,
+        "atol": ATOL,
+        "rtol": RTOL,
         "environment": environment,
         "passed": passed,
         "total": len(results),
