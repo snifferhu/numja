@@ -14,10 +14,10 @@ the tree.
 
 ## Baseline table
 
-| Tag | Date | Scope | Evidence |
-|---|---|---|---|
-| `v0.0.1` | 2026-12-09 | Phase 2 A preallocated-output API; 21 tests; task A review: 需改 (F1–F3 open) | results refreshed after the tag; see `test/results/` and the tag's `git show` |
-| `v0.0.2` | 2026-12-09 | F1–F3 rework candidate: design piece recorded, alias `out==b` test, evidence re-stamped | `test/results/` |
+| Tag | Tag commit | Evidence commit | Date | Scope |
+|---|---|---|---|---|
+| `v0.0.1` | `f97b702` | `b1ee4be` | 2026-12-09 | Phase 2 A preallocated-output API; 21 tests; task A review: 需改 (F1–F3 open) |
+| `v0.0.2` | `8f078b6` | `139767e` | 2026-12-09 | F1–F3 rework: design piece recorded, alias `out==b` test, evidence re-stamped |
 
 ## Reproduce a baseline
 
