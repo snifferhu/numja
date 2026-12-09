@@ -64,10 +64,25 @@ public final class NumjaMath {
     public static double[] sqrt(double[] a) {
         requireArray(a);
         double[] out = new double[a.length];
+        sqrt(a, out);
+        return out;
+    }
+
+    /**
+     * Element-wise square root into a caller-provided output array.
+     *
+     * <p>The output may alias the input; each element is read before the same
+     * index is written.</p>
+     *
+     * @param a   input array
+     * @param out output array, same length as {@code a}
+     */
+    public static void sqrt(double[] a, double[] out) {
+        requireArray(a);
+        requireOutput(a, out);
         for (int i = 0; i < a.length; i++) {
             out[i] = Math.sqrt(a[i]);
         }
-        return out;
     }
 
     /**
@@ -79,10 +94,22 @@ public final class NumjaMath {
     public static double[] exp(double[] a) {
         requireArray(a);
         double[] out = new double[a.length];
+        exp(a, out);
+        return out;
+    }
+
+    /**
+     * Element-wise exponential into a caller-provided output array.
+     *
+     * @param a   input array
+     * @param out output array, same length as {@code a}; may alias {@code a}
+     */
+    public static void exp(double[] a, double[] out) {
+        requireArray(a);
+        requireOutput(a, out);
         for (int i = 0; i < a.length; i++) {
             out[i] = Math.exp(a[i]);
         }
-        return out;
     }
 
     /**
@@ -95,10 +122,23 @@ public final class NumjaMath {
     public static double[] add(double[] a, double[] b) {
         requireSameShape(a, b);
         double[] out = new double[a.length];
+        add(a, b, out);
+        return out;
+    }
+
+    /**
+     * Element-wise addition into a caller-provided output array.
+     *
+     * @param a   left operand
+     * @param b   right operand, same length as {@code a}
+     * @param out output array, same length as {@code a}; may alias an input
+     */
+    public static void add(double[] a, double[] b, double[] out) {
+        requireSameShape(a, b);
+        requireOutput(a, out);
         for (int i = 0; i < a.length; i++) {
             out[i] = a[i] + b[i];
         }
-        return out;
     }
 
     /**
@@ -111,10 +151,23 @@ public final class NumjaMath {
     public static double[] sub(double[] a, double[] b) {
         requireSameShape(a, b);
         double[] out = new double[a.length];
+        sub(a, b, out);
+        return out;
+    }
+
+    /**
+     * Element-wise subtraction into a caller-provided output array.
+     *
+     * @param a   left operand
+     * @param b   right operand, same length as {@code a}
+     * @param out output array, same length as {@code a}; may alias an input
+     */
+    public static void sub(double[] a, double[] b, double[] out) {
+        requireSameShape(a, b);
+        requireOutput(a, out);
         for (int i = 0; i < a.length; i++) {
             out[i] = a[i] - b[i];
         }
-        return out;
     }
 
     /**
@@ -127,10 +180,23 @@ public final class NumjaMath {
     public static double[] mul(double[] a, double[] b) {
         requireSameShape(a, b);
         double[] out = new double[a.length];
+        mul(a, b, out);
+        return out;
+    }
+
+    /**
+     * Element-wise multiplication into a caller-provided output array.
+     *
+     * @param a   left operand
+     * @param b   right operand, same length as {@code a}
+     * @param out output array, same length as {@code a}; may alias an input
+     */
+    public static void mul(double[] a, double[] b, double[] out) {
+        requireSameShape(a, b);
+        requireOutput(a, out);
         for (int i = 0; i < a.length; i++) {
             out[i] = a[i] * b[i];
         }
-        return out;
     }
 
     /**
@@ -143,10 +209,23 @@ public final class NumjaMath {
     public static double[] div(double[] a, double[] b) {
         requireSameShape(a, b);
         double[] out = new double[a.length];
+        div(a, b, out);
+        return out;
+    }
+
+    /**
+     * Element-wise division into a caller-provided output array.
+     *
+     * @param a   numerator
+     * @param b   denominator, same length as {@code a}
+     * @param out output array, same length as {@code a}; may alias an input
+     */
+    public static void div(double[] a, double[] b, double[] out) {
+        requireSameShape(a, b);
+        requireOutput(a, out);
         for (int i = 0; i < a.length; i++) {
             out[i] = a[i] / b[i];
         }
-        return out;
     }
 
     /**
@@ -159,10 +238,23 @@ public final class NumjaMath {
     public static double[] pow(double[] base, double[] exponent) {
         requireSameShape(base, exponent);
         double[] out = new double[base.length];
+        pow(base, exponent, out);
+        return out;
+    }
+
+    /**
+     * Element-wise power into a caller-provided output array.
+     *
+     * @param base     base values
+     * @param exponent exponent values, same length as {@code base}
+     * @param out      output array, same length as {@code base}; may alias an input
+     */
+    public static void pow(double[] base, double[] exponent, double[] out) {
+        requireSameShape(base, exponent);
+        requireOutput(base, out);
         for (int i = 0; i < base.length; i++) {
             out[i] = Math.pow(base[i], exponent[i]);
         }
-        return out;
     }
 
     /**
@@ -214,6 +306,16 @@ public final class NumjaMath {
             sum = t;
         }
         return (sum + compensation) / (a.length - 1);
+    }
+
+    private static void requireOutput(double[] input, double[] out) {
+        if (out == null) {
+            throw new IllegalArgumentException("output array must be non-null");
+        }
+        if (out.length != input.length) {
+            throw new IllegalArgumentException(
+                    "output length mismatch: " + input.length + " vs " + out.length);
+        }
     }
 
     private static void requireArray(double[] a) {

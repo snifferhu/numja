@@ -1,7 +1,6 @@
 package io.github.snifferhu.numja.bench;
 
 import io.github.snifferhu.numja.NumjaMath;
-import io.github.snifferhu.numja.internal.DoubleKernels;
 import io.github.snifferhu.numja.internal.OffHeapKernels;
 
 import java.lang.foreign.Arena;
@@ -101,36 +100,36 @@ public class RepresentationBenchmark {
         return NumjaMath.var(a);
     }
 
-    // --- preallocated double[] kernels ---
+    // --- public preallocated-output API ---
 
     @Benchmark
     public void doublePreallocAdd() {
-        DoubleKernels.add(a, b, out, n);
+        NumjaMath.add(a, b, out);
     }
 
     @Benchmark
     public void doublePreallocMul() {
-        DoubleKernels.mul(a, b, out, n);
+        NumjaMath.mul(a, b, out);
     }
 
     @Benchmark
     public void doublePreallocSqrt() {
-        DoubleKernels.sqrt(a, out, n);
+        NumjaMath.sqrt(a, out);
     }
 
     @Benchmark
     public void doublePreallocExp() {
-        DoubleKernels.exp(a, out, n);
+        NumjaMath.exp(a, out);
     }
 
     @Benchmark
     public double doublePreallocMean() {
-        return DoubleKernels.mean(a, n);
+        return NumjaMath.mean(a);
     }
 
     @Benchmark
     public double doublePreallocVar() {
-        return DoubleKernels.var(a, n);
+        return NumjaMath.var(a);
     }
 
     // --- off-heap MemorySegment kernels ---

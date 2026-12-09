@@ -12,7 +12,7 @@ test/
 │       ├── NormalRandomTest.java
 │       ├── NumjaMathTest.java
 │       ├── CloudModelTest.java
-│       ├── RepresentationComparisonTest.java   public API vs preallocated vs off-heap
+│       ├── RepresentationComparisonTest.java   allocating vs preallocated API vs off-heap
 │       ├── compare/CompareMain.java            reads Python inputs, writes outputs
 │       └── bench/RepresentationBenchmark.java  JMH benchmark (three representations)
 ├── numpy/                 Python reference + comparison harness
@@ -25,9 +25,10 @@ test/
 └── README.md
 ```
 
-The off-heap and preallocated kernels under test live in
-`src/main/java/io/github/snifferhu/numja/internal/` and are experimental; the
-public API remains `double[]`-only.
+The off-heap kernels under test live in
+`src/main/java/io/github/snifferhu/numja/internal/` and are experimental. The
+preallocated-output overloads (`add(a, b, out)`, `sqrt(a, out)`, …) are part of
+the public `NumjaMath` API; the allocating API remains `double[]`-only.
 
 ## Run everything
 
@@ -53,9 +54,9 @@ scoped) and passes it to the Python harness.
   The harness compares the first two moments of both libraries instead
   (mean / standard deviation for `randn`; mean / variance for the forward
   cloud generator).
-- **Representation correctness**: public `double[]` API, preallocated
-  `double[]` kernels, and off-heap `MemorySegment` kernels are checked to be
-  bit-identical (JUnit).
+- **Representation correctness**: the allocating `double[]` API, the public
+  preallocated-output API, and the off-heap `MemorySegment` kernels are checked
+  to be bit-identical (JUnit).
 - **Latency**: JMH average time for the three Java representations, and median
   wall-clock time for NumPy in a separate process. JMH runs one fork with a
   single warm-up and two short measurement iterations per benchmark; see the

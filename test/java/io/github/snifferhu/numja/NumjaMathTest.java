@@ -68,4 +68,59 @@ class NumjaMathTest {
         assertThrows(IllegalArgumentException.class, () -> NumjaMath.randn(1L, 0));
         assertThrows(IllegalArgumentException.class, () -> NumjaMath.randn(0.0, -1.0, 1L, 4));
     }
+
+    @Test
+    void preallocatedOverloadsMatchAllocating() {
+        double[] a = {1.0, 2.0, 3.0, 4.0};
+        double[] b = {4.0, 5.0, 6.0, 7.0};
+        double[] out = new double[a.length];
+
+        NumjaMath.add(a, b, out);
+        assertArrayEquals(NumjaMath.add(a, b), out, 0.0);
+        NumjaMath.sub(a, b, out);
+        assertArrayEquals(NumjaMath.sub(a, b), out, 0.0);
+        NumjaMath.mul(a, b, out);
+        assertArrayEquals(NumjaMath.mul(a, b), out, 0.0);
+        NumjaMath.div(a, b, out);
+        assertArrayEquals(NumjaMath.div(a, b), out, 0.0);
+        NumjaMath.pow(a, b, out);
+        assertArrayEquals(NumjaMath.pow(a, b), out, 0.0);
+
+        double[] positive = {1.0, 4.0, 9.0, 16.0};
+        NumjaMath.sqrt(positive, out);
+        assertArrayEquals(NumjaMath.sqrt(positive), out, 0.0);
+        NumjaMath.exp(positive, out);
+        assertArrayEquals(NumjaMath.exp(positive), out, 0.0);
+    }
+
+    @Test
+    void preallocatedOverloadsSupportAliasing() {
+        double[] a = {1.0, 2.0, 3.0};
+        double[] b = {4.0, 5.0, 6.0};
+        double[] expectedAdd = NumjaMath.add(a, b);
+        double[] aliasedA = a.clone();
+        NumjaMath.add(aliasedA, b, aliasedA);
+        assertArrayEquals(expectedAdd, aliasedA, 0.0);
+
+        double[] expectedSqrt = NumjaMath.sqrt(a);
+        double[] aliasedSqrt = a.clone();
+        NumjaMath.sqrt(aliasedSqrt, aliasedSqrt);
+        assertArrayEquals(expectedSqrt, aliasedSqrt, 0.0);
+    }
+
+    @Test
+    void preallocatedOverloadsValidateBeforeWriting() {
+        double[] a = {1.0, 2.0, 3.0, 4.0};
+        double[] b = {4.0, 5.0, 6.0, 7.0};
+        double[] out = {9.0, 9.0, 9.0};
+
+        assertThrows(IllegalArgumentException.class, () -> NumjaMath.add(a, b, out));
+        assertArrayEquals(new double[] {9.0, 9.0, 9.0}, out, 0.0);
+
+        assertThrows(IllegalArgumentException.class, () -> NumjaMath.add(a, b, null));
+        assertThrows(IllegalArgumentException.class, () -> NumjaMath.sqrt(a, null));
+
+        double[] mismatch = {1.0, 2.0, 3.0};
+        assertThrows(IllegalArgumentException.class, () -> NumjaMath.add(a, mismatch, a.clone()));
+    }
 }

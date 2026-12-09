@@ -86,9 +86,10 @@ cloud generators, and compare them against Python NumPy on identical inputs.
 **Non-goals for Phase 1.** Full NumPy API compatibility, GPU support, autograd, JVM changes,
 and any external numerical library in the implementation path.
 
-**Representation comparison.** The public API stays `double[]`-only. An experimental off-heap
-`MemorySegment` kernel set is implemented alongside preallocated `double[]` kernels and compared
-with the public API in unit tests and JMH benchmarks.
+**Representation comparison.** The public API stays `double[]`-only, but now includes
+preallocated-output overloads (`add(a, b, out)`, `sqrt(a, out)`, …). An experimental off-heap
+`MemorySegment` kernel set is compared with both the allocating and the preallocated API in unit
+tests and JMH benchmarks.
 
 ---
 
@@ -134,6 +135,10 @@ double[] a = {1.0, 2.0, 3.0};
 double[] b = {4.0, 5.0, 6.0};
 double[] sum = NumjaMath.add(a, b);
 double mean = NumjaMath.mean(sum);
+
+// No allocation: write into a caller-provided array.
+double[] out = new double[a.length];
+NumjaMath.add(a, b, out);
 ```
 
 The Phase 1 API is small and may change before 1.0.
@@ -148,8 +153,8 @@ The Phase 1 API is small and may change before 1.0.
 Recorded evidence (committed with the code):
 
 - [test/results/correctness.md](test/results/correctness.md) — element-wise parity with NumPy; 36/36 checks pass, max absolute error 4.7e-10, combined tolerance `|delta| <= 1e-6 + 1e-12 * |ref|`.
-- [test/results/benchmark.md](test/results/benchmark.md) — JMH (Java) and median timing (NumPy) at five tiers; compares the public `double[]` API, preallocated `double[]` kernels, and off-heap `MemorySegment` kernels.
-- [test/results/unit-tests.md](test/results/unit-tests.md) — 18 JUnit tests, including bit-identical checks across the three representations.
+- [test/results/benchmark.md](test/results/benchmark.md) — JMH (Java) and median timing (NumPy) at five tiers; compares the allocating `double[]` API, the preallocated-output API, and off-heap `MemorySegment` kernels.
+- [test/results/unit-tests.md](test/results/unit-tests.md) — 21 JUnit tests, including bit-identical checks across the three representations.
 - [test/results/environment.json](test/results/environment.json) — machine, JDK, and NumPy versions.
 - [design/phase-1-decisions-20261208.md](design/phase-1-decisions-20261208.md) — ratified Phase 1 design decisions.
 
@@ -230,7 +235,7 @@ affiliated with or endorsed by them.
 | Phase | 1 · Reference implementation |
 | Public API | Available (small, may change before 1.0) |
 | Code | Java 22, CPU-only, no external numerical libraries |
-| Tests | 18 unit tests, 36 cross-language checks, JMH benchmark in test/results |
+| Tests | 21 unit tests, 36 cross-language checks, JMH benchmark in test/results |
 | License | MIT |
 
 Watch the repository or open a discussion if you want to follow Phase 1 progress.

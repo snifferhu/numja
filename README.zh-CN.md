@@ -75,7 +75,7 @@ numja（**Num**Py + **Ja**va）是一个独立、MIT 许可的 Java 数值计算
 
 **一期非目标。** 全量 NumPy API 兼容、GPU、自动微分、修改 JVM，以及实现路径中引入任何外部数值库。
 
-**表示对照。** 公开 API 保持 `double[]`；另外实现一版离堆 `MemorySegment` kernel 和预分配 `double[]` kernel，在单元测试与 JMH 基准中对照。
+**表示对照。** 公开 API 保持 `double[]`，但新增预分配输出重载（`add(a, b, out)`、`sqrt(a, out)` 等）；另外实现一版离堆 `MemorySegment` kernel，在单元测试与 JMH 基准中与分配版、预分配版对照。
 
 ---
 
@@ -121,6 +121,10 @@ double[] a = {1.0, 2.0, 3.0};
 double[] b = {4.0, 5.0, 6.0};
 double[] sum = NumjaMath.add(a, b);
 double mean = NumjaMath.mean(sum);
+
+// 不分配：写入调用方提供的数组。
+double[] out = new double[a.length];
+NumjaMath.add(a, b, out);
 ```
 
 一期 API 很小，1.0 之前可能变化。
@@ -135,8 +139,8 @@ double mean = NumjaMath.mean(sum);
 随代码提交的证据：
 
 - [test/results/correctness.md](test/results/correctness.md) —— 与 NumPy 的逐元素一致性；36/36 通过，最大绝对误差 4.7e-10，组合阈值 `|delta| <= 1e-6 + 1e-12 * |ref|`。
-- [test/results/benchmark.md](test/results/benchmark.md) —— JMH（Java）+ 中位数计时（NumPy），五档；对照公开 `double[]` API、预分配 `double[]` kernel、离堆 `MemorySegment` kernel。
-- [test/results/unit-tests.md](test/results/unit-tests.md) —— 18 个 JUnit 测试，含三种表示的逐位一致检查。
+- [test/results/benchmark.md](test/results/benchmark.md) —— JMH（Java）+ 中位数计时（NumPy），五档；对照分配版 `double[]` API、预分配输出 API、离堆 `MemorySegment` kernel。
+- [test/results/unit-tests.md](test/results/unit-tests.md) —— 21 个 JUnit 测试，含三种表示的逐位一致检查。
 - [test/results/environment.json](test/results/environment.json) —— 机器、JDK 与 NumPy 版本。
 - [design/phase-1-decisions-20261208.md](design/phase-1-decisions-20261208.md) —— 一期设计裁决记录。
 
@@ -209,7 +213,7 @@ NumPy 与 PyTorch 是各自所有者的项目与商标。numja 与它们没有�
 | 阶段 | 1 · 参考实现 |
 | 公开 API | 可用（很小，1.0 前可能变化） |
 | 代码 | Java 22，纯 CPU，无外部数值库 |
-| 测试 | 18 个单元测试、36 项跨语言检查、JMH 基准结果在 test/results |
+| 测试 | 21 个单元测试、36 项跨语言检查、JMH 基准结果在 test/results |
 | 许可 | MIT |
 
 想跟进一期进展，可以 watch 仓库或开 discussion。

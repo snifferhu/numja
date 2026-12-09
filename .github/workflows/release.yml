@@ -10,6 +10,8 @@ permissions:
 
 jobs:
   release:
+    # v0.0.x are baseline snapshots, not package releases.
+    if: ${{ !startsWith(github.ref_name, 'v0.0.') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

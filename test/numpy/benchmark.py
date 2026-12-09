@@ -3,7 +3,7 @@
 
 Java side: JMH benchmarks three representations of the same kernels:
   doubleApi      - public allocating double[] API
-  doublePrealloc - preallocated double[] kernels
+  doublePrealloc - public preallocated-output API (double[])
   offHeap        - preallocated MemorySegment kernels (Panama FFM)
 
 NumPy side: median wall-clock time of the same operations and sizes.
@@ -199,13 +199,14 @@ def render_markdown(rows: list[dict], environment: dict, out: Path) -> None:
 
     lines += [
         "",
-        "## Representation comparison (preallocated kernels)",
+        "## Representation comparison (allocation vs representation)",
         "",
         "All three use the same arithmetic loops; doubleApi allocates a new output",
-        "array per call, doublePrealloc and offHeap write into a preallocated buffer.",
+        "array per call; doublePrealloc is the public preallocated-output API; offHeap",
+        "writes into a preallocated MemorySegment buffer.",
         "Ratio prealloc/offHeap > 1 means off-heap is faster.",
         "",
-        "| Op | n | doublePrealloc (ms) | offHeap (ms) | prealloc/offHeap | doubleApi/prealloc |",
+        "| Op | n | doublePrealloc API (ms) | offHeap (ms) | prealloc/offHeap | doubleApi/prealloc |",
         "|---|---:|---:|---:|---:|---:|",
     ]
     for op in OPS:
@@ -251,7 +252,8 @@ def render_markdown(rows: list[dict], environment: dict, out: Path) -> None:
         "  cross-language ratios are indicative, not a controlled A/B experiment.",
         "- Tier 1e8 allocates multiple GB (heap + off-heap); smaller machines may",
         "  not reproduce it.",
-        "- doubleApi includes output allocation; the preallocated comparison isolates",
+        "- doubleApi includes output allocation; doublePrealloc is the same public API",
+        "  writing into a caller-provided array. The off-heap comparison isolates",
         "  representation cost. The public API remains double[]-only by design.",
         "",
     ]
