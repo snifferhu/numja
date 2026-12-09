@@ -14,14 +14,17 @@ test/
 │       ├── CloudModelTest.java
 │       ├── RepresentationComparisonTest.java   allocating vs preallocated API vs off-heap
 │       ├── compare/CompareMain.java            reads Python inputs, writes outputs
-│       └── bench/RepresentationBenchmark.java  JMH benchmark (three representations)
+│       ├── bench/RepresentationBenchmark.java  JMH benchmark (three representations)
+│       └── experiment/OrthogonalExperiment.java round-1 algorithm/parallelism experiment
 ├── numpy/                 Python reference + comparison harness
 │   ├── env.py             environment capture
 │   ├── correctness.py     NumPy reference, invokes CompareMain, compares
-│   └── benchmark.py       runs JMH + NumPy timing, merges results
+│   ├── benchmark.py       runs JMH + NumPy timing, merges results
+│   └── orthogonal.py      round-1 orthogonal experiment vs NumPy
 ├── data/                  generated inputs (git-ignored)
 ├── results/               recorded results (committed)
 ├── run-all.sh             one-command runner
+├── orthogonal.sh          round-1 orthogonal experiment runner
 └── README.md
 ```
 
@@ -63,6 +66,17 @@ scoped) and passes it to the Python harness.
   caveats in [results/benchmark.md](results/benchmark.md). Phase 1 is
   deliberately unoptimised scalar Java; these numbers are the baseline that
   later phases must beat.
+
+## Orthogonal experiment (round 1)
+
+```bash
+./test/orthogonal.sh          # algorithm/parallelism variants vs NumPy
+./test/orthogonal.sh --quick  # 1e6/1e7 only
+```
+
+Results: [results/orthogonal-round1.md](results/orthogonal-round1.md) and
+`results/orthogonal-round1.csv`. The experiment measures wall time and
+process CPU time; the design note lives outside the public repo.
 
 ## Results
 
