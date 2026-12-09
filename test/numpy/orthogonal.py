@@ -200,7 +200,7 @@ def main() -> int:
         writer.writerows(rows)
 
     environment = env_mod.collect(repo_root, args.java_home)
-    env_mod.write_json(results_dir / "environment.json", environment)
+    env_mod.write_json(results_dir / "orthogonal-environment.json", environment)
     render(rows, environment, results_dir / "orthogonal-round1.md")
     print("wrote", results_dir / "orthogonal-round1.csv", "and orthogonal-round1.md")
     return 0
