@@ -102,6 +102,15 @@ class NumjaMathTest {
         NumjaMath.add(aliasedA, b, aliasedA);
         assertArrayEquals(expectedAdd, aliasedA, 0.0);
 
+        double[] aliasedB = b.clone();
+        NumjaMath.add(a, aliasedB, aliasedB);
+        assertArrayEquals(expectedAdd, aliasedB, 0.0);
+
+        double[] expectedMul = NumjaMath.mul(a, b);
+        double[] aliasedBMul = b.clone();
+        NumjaMath.mul(a, aliasedBMul, aliasedBMul);
+        assertArrayEquals(expectedMul, aliasedBMul, 0.0);
+
         double[] expectedSqrt = NumjaMath.sqrt(a);
         double[] aliasedSqrt = a.clone();
         NumjaMath.sqrt(aliasedSqrt, aliasedSqrt);
