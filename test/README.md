@@ -15,16 +15,20 @@ test/
 │       ├── RepresentationComparisonTest.java   allocating vs preallocated API vs off-heap
 │       ├── compare/CompareMain.java            reads Python inputs, writes outputs
 │       ├── bench/RepresentationBenchmark.java  JMH benchmark (three representations)
-│       └── experiment/OrthogonalExperiment.java round-1 algorithm/parallelism experiment
+│       └── experiment/                         round-1 + heavy experiment runners
+│           ├── OrthogonalExperiment.java
+│           └── FullExperiment.java
 ├── numpy/                 Python reference + comparison harness
 │   ├── env.py             environment capture
 │   ├── correctness.py     NumPy reference, invokes CompareMain, compares
 │   ├── benchmark.py       runs JMH + NumPy timing, merges results
-│   └── orthogonal.py      round-1 orthogonal experiment vs NumPy
+│   ├── orthogonal.py      round-1 orthogonal experiment vs NumPy
+│   └── orthogonal_full.py heavy scalar/vector x modes experiment
 ├── data/                  generated inputs (git-ignored)
 ├── results/               recorded results (committed)
 ├── run-all.sh             one-command runner
 ├── orthogonal.sh          round-1 orthogonal experiment runner
+├── orthogonal-full.sh     heavy scalar/vector x platform/virtual runner
 └── README.md
 ```
 
@@ -77,6 +81,18 @@ scoped) and passes it to the Python harness.
 Results: [results/orthogonal-round1.md](results/orthogonal-round1.md) and
 `results/orthogonal-round1.csv`. The experiment measures wall time and
 process CPU time; the design note lives outside the public repo.
+
+## Heavy orthogonal experiment
+
+```bash
+./test/orthogonal-full.sh          # scalar/vector x platform/virtual x sizes
+./test/orthogonal-full.sh --quick  # 1e6/1e7 only
+```
+
+Results: [results/orthogonal-full.md](results/orthogonal-full.md) and
+`results/orthogonal-full.csv`. The vector round is compiled with
+`--add-modules jdk.incubator.vector`; host load is recorded in the report.
+See `test/experiment-vector/`.
 
 ## Results
 
