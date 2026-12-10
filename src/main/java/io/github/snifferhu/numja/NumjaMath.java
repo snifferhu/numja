@@ -13,6 +13,12 @@ package io.github.snifferhu.numja;
  */
 public final class NumjaMath {
 
+    /** Below this size the blocked mean falls back to the compensated reference. */
+    private static final int BLOCKED_MEAN_MIN = 1024;
+
+    /** Below this size the pairwise variance falls back to the compensated reference. */
+    private static final int PAIRWISE_VAR_MIN = 1024;
+
     private NumjaMath() {
     }
 
@@ -258,12 +264,34 @@ public final class NumjaMath {
     }
 
     /**
-     * Arithmetic mean, using compensated summation.
+     * Arithmetic mean, using the blocked (8-accumulator) kernel.
+     *
+     * <p>Phase 2 B: faster than the compensated reference on large inputs
+     * (orthogonal experiment, D-NUMJA-20261209-02); results agree within the
+     * project tolerance. Small inputs fall back to the compensated reference so
+     * tiny-array behaviour is unchanged.</p>
      *
      * @param a non-empty input array
      * @return the mean
      */
     public static double mean(double[] a) {
+        requireArray(a);
+        if (a.length < BLOCKED_MEAN_MIN) {
+            return meanCompensated(a);
+        }
+        return io.github.snifferhu.numja.internal.ReduceKernels.blockedSum(a) / a.length;
+    }
+
+    /**
+     * Arithmetic mean, using compensated summation.
+     *
+     * <p>Kept as the reference implementation; slower than {@link #mean(double[])}
+     * on large inputs but retained for behavioural comparison.</p>
+     *
+     * @param a non-empty input array
+     * @return the mean
+     */
+    public static double meanCompensated(double[] a) {
         requireArray(a);
         double sum = 0.0;
         double compensation = 0.0;
@@ -280,13 +308,41 @@ public final class NumjaMath {
     }
 
     /**
-     * Sample variance (Bessel-corrected, {@code ddof=1}), using compensated
-     * summation in both passes.
+     * Sample variance (Bessel-corrected, {@code ddof=1}), using the pairwise
+     * kernel in both passes.
+     *
+     * <p>Phase 2 B: pairwise variance measured 1.77x faster than the
+     * compensated reference in the orthogonal experiment; results agree within
+     * the project tolerance.</p>
      *
      * @param a input array with at least two elements
      * @return the sample variance
      */
     public static double var(double[] a) {
+        requireArray(a);
+        if (a.length < 2) {
+            throw new IllegalArgumentException("var requires at least 2 values");
+        }
+        if (a.length < PAIRWISE_VAR_MIN) {
+            return varCompensated(a);
+        }
+        double m = mean(a);
+        double sum = io.github.snifferhu.numja.internal.ReduceKernels
+                .pairwiseSquaredFrom(a, 0, a.length, m);
+        return sum / (a.length - 1);
+    }
+
+    /**
+     * Sample variance (Bessel-corrected, {@code ddof=1}), using compensated
+     * summation in both passes.
+     *
+     * <p>Kept as the reference implementation; slower than {@link #var(double[])}
+     * on large inputs but retained for behavioural comparison.</p>
+     *
+     * @param a input array with at least two elements
+     * @return the sample variance
+     */
+    public static double varCompensated(double[] a) {
         requireArray(a);
         if (a.length < 2) {
             throw new IllegalArgumentException("var requires at least 2 values");

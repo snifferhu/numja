@@ -60,8 +60,14 @@ class RepresentationComparisonTest {
         DoubleKernels.exp(a, out, N);
         assertArrayEquals(NumjaMath.exp(a), out, 0.0);
 
-        assertEquals(NumjaMath.mean(a), DoubleKernels.mean(a, N), 0.0);
-        assertEquals(NumjaMath.var(a), DoubleKernels.var(a, N), 0.0);
+        // mean/var kernels keep the compensated reference algorithm, so they
+        // match the *Compensated* public reference exactly (bit-identical);
+        // the default mean/var use the Phase 2 blocked/pairwise kernels and are
+        // compared within the project tolerance.
+        assertEquals(NumjaMath.meanCompensated(a), DoubleKernels.mean(a, N), 0.0);
+        assertEquals(NumjaMath.varCompensated(a), DoubleKernels.var(a, N), 0.0);
+        assertEquals(NumjaMath.mean(a), DoubleKernels.mean(a, N), 1e-6 + 1e-12 * Math.abs(NumjaMath.mean(a)));
+        assertEquals(NumjaMath.var(a), DoubleKernels.var(a, N), 1e-6 + 1e-12 * Math.abs(NumjaMath.var(a)));
     }
 
     @Test
@@ -107,8 +113,10 @@ class RepresentationComparisonTest {
             OffHeapKernels.exp(sa, sout, N);
             assertArrayEquals(NumjaMath.exp(a), OffHeapKernels.toArray(sout, N), 0.0);
 
-            assertEquals(NumjaMath.mean(a), OffHeapKernels.mean(sa, N), 0.0);
-            assertEquals(NumjaMath.var(a), OffHeapKernels.var(sa, N), 0.0);
+            assertEquals(NumjaMath.meanCompensated(a), OffHeapKernels.mean(sa, N), 0.0);
+            assertEquals(NumjaMath.varCompensated(a), OffHeapKernels.var(sa, N), 0.0);
+            assertEquals(NumjaMath.mean(a), OffHeapKernels.mean(sa, N), 1e-6 + 1e-12 * Math.abs(NumjaMath.mean(a)));
+            assertEquals(NumjaMath.var(a), OffHeapKernels.var(sa, N), 1e-6 + 1e-12 * Math.abs(NumjaMath.var(a)));
         }
     }
 
