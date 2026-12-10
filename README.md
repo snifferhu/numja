@@ -47,7 +47,7 @@ compatibility, and finally a PyTorch-style framework for cloud-model workloads.
 | Phase | Goal | Scope | Backend | Exit criterion |
 |---|---|---|---|---|
 | **1 · Foundations** | Measure where Java stops losing to NumPy on cloud-model primitives | 10 functions, CPU only, NumPy parity + benchmark | CPU (plain Java) | Max abs error < 1e-6; 5 size tiers (10⁴–10⁸); reproducible crossover point; benchmark report |
-| **2 · Partial arrays + GPU** | Move hot kernels to the GPU, add the array container and vendor-library bindings | A-layer ndarray (create/slice/reshape/broadcast/cast), common ufuncs, C-layer `matmul`/`fft`/`randn` | CPU (Vector API) + GPU (TornadoVM kernels, Hybrid cuBLAS/cuFFT/cuRAND) | Correctness vs NumPy; end-to-end speedup including transfers and sync; crossover documented |
+| **2 · Partial arrays + FFM** | Move hot kernels to native libraries, add the array container and vendor-library bindings | A-layer ndarray (create/slice/reshape/broadcast/cast), common ufuncs, C-layer `matmul`/`fft`/`randn` | CPU (Vector API) + native via FFM (cuBLAS/cuFFT/cuRAND through Panama FFM) | Correctness vs NumPy; end-to-end speedup including transfers and sync; crossover documented |
 | **3 · Full NumPy API compatibility** | Cover the public NumPy API semantically, on both CPU and GPU | A-layer semantics (strides, broadcasting, dtype promotion, view vs copy, NaN rules), all ufuncs, C layer fully delegated | Dual backend, one API | Conformance suite passes; all functions correct; CPU/GPU agree within tolerance |
 | **4 · Cloud-model framework** | A PyTorch-style framework for cloud models | L0 numerical base (from phases 1–3) → L1 autograd → L2 operator library → L3 train/infer framework → L4 host-system integration layer | Reuses phases 1–3 | End-to-end cloud-model train/infer loop runs |
 
@@ -181,9 +181,8 @@ The version must match `pom.xml`; update the POM before releasing a new version.
      Writing our own GEMM/FFT would reproduce decades of vendor tuning and lose by a wide margin.
 2. **CPU first.** Phase 1 does not touch the GPU at all. Small arrays stay on the CPU even in
    later phases.
-3. **No JVM forks.** We do not modify HotSpot, GraalVM, or any JVM. GPU access goes through
-   stable boundaries: Panama FFM as the base, TornadoVM behind an adapter. If TornadoVM changes
-   or disappears, only the adapter changes.
+3. **No JVM forks.** We do not modify HotSpot, GraalVM, or any JVM. Native/GPU access goes
+   through Panama FFM (JEP 454) as the stable boundary. TornadoVM is not part of the plan.
 4. **Reproducible benchmarks.** Every performance claim ships with the harness, inputs, seeds,
    and measurement conditions.
 5. **Earn compatibility.** The "NumPy-compatible" label is gated by a conformance suite, not by
@@ -204,7 +203,7 @@ numja public API (arrays · ufuncs · linalg)
         ├── CPU: LAPACK / MKL / OpenBLAS
         └── GPU: cuBLAS / cuFFT / cuRAND
 
-GPU access: TornadoVM behind an adapter, with Panama FFM as the stable base
+Native/GPU access: Panama FFM (JEP 454) as the stable boundary
 ```
 
 ---
@@ -217,9 +216,8 @@ numja is an independent project, not a fork. It builds on lessons from:
   familiarity and an explicit GPU phase, rather than a full DL stack from day one.
 - **Deep Java Library (DJL)** — a high-level DL framework; numja is a lower-level numerical
   library, complementary to it.
-- **TornadoVM** — the preferred GPU path for phased adoption, isolated behind an adapter.
-- **Panama FFM (JEP 454)** — the stable foundation for native/GPU calls; a fallback when a
-  higher-level runtime is not desired.
+- **Panama FFM (JEP 454)** — the stable foundation for native/GPU calls; the only native path
+  in the plan (TornadoVM removed from the roadmap).
 - **EJML / Apache Commons Math** — focused Java math libraries; numja's target is array-level
   NumPy parity, then GPU offload.
 

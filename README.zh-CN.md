@@ -41,7 +41,7 @@ numja（**Num**Py + **Ja**va）是一个独立、MIT 许可的 Java 数值计算
 | 阶段 | 目标 | 范围 | 后端 | 退出判据 |
 |---|---|---|---|---|
 | **1 · 打地基** | 测出 Java 在云模型原语上"从哪里开始不输 NumPy" | 10 个函数、纯 CPU、NumPy 对照 + 基准 | CPU（纯 Java） | 最大绝对误差 < 1e-6；五档规模（10⁴–10⁸）；可复现拐点；基准报告 |
-| **2 · 部分数组 + GPU** | 热点内核上 GPU，补齐数组容器与厂商库绑定 | A 层 ndarray（创建/切片/变形/广播/类型转换）、常用 ufunc、C 层 `matmul`/`fft`/`randn` | CPU（Vector API）+ GPU（TornadoVM kernel，Hybrid 调 cuBLAS/cuFFT/cuRAND） | 对 NumPy 正确性；端到端加速比（含搬运与同步）；拐点成文 |
+| **2 · 部分数组 + FFM** | 热点内核调 native 库，补齐数组容器与厂商库绑定 | A 层 ndarray（创建/切片/变形/广播/类型转换）、常用 ufunc、C 层 `matmul`/`fft`/`randn` | CPU（Vector API）+ native（Panama FFM 调 cuBLAS/cuFFT/cuRAND） | 对 NumPy 正确性；端到端加速比（含搬运与同步）；拐点成文 |
 | **3 · 全量 NumPy API 兼容** | 在 CPU/GPU 双后端上语义覆盖 NumPy 公共 API | A 层完整语义（strides、广播、dtype 提升、view vs copy、NaN 规则）、全部 ufunc、C 层全部委托 | 一套 API、双后端 | 一致性测试套件通过；全函数正确；CPU/GPU 在容差内一致 |
 | **4 · 云模型框架** | 面向云模型的 PyTorch 式框架 | L0 数值底座（复用 1–3 期）→ L1 autograd → L2 算子库 → L3 训练/推理框架 → L4 宿主系统集成层 | 复用 1–3 期 | 端到端云模型训练/推理闭环跑通 |
 
@@ -165,8 +165,8 @@ NumjaMath.add(a, b, out);
      CPU 用 LAPACK/MKL/OpenBLAS，GPU 用 cuBLAS/cuFFT/cuRAND。自己写 GEMM/FFT 等于重造厂商
      几十年的调优，而且会输很多。
 2. **先 CPU。** 一期完全不碰 GPU。后续阶段里，小数组也仍然留在 CPU。
-3. **不 fork JVM。** 不修改 HotSpot、GraalVM 或任何 JVM。GPU 访问只走稳定边界：
-   Panama FFM 做地基，TornadoVM 放在 Adapter 后面。TornadoVM 变了或没了，只换 Adapter。
+3. **不 fork JVM。** 不修改 HotSpot、GraalVM 或任何 JVM。native/GPU 访问只走稳定边界：
+   Panama FFM（JEP 454）。TornadoVM 已从计划中剔除。
 4. **基准可复现。** 每一条性能结论都带脚手架、输入、种子与测量条件。
 5. **兼容性是挣来的。** "NumPy 兼容"这个标签只由一致性测试套件放行，不由公告放行。
 
@@ -185,7 +185,7 @@ numja 公共 API（数组 · ufunc · 线性代数）
         ├── CPU：LAPACK / MKL / OpenBLAS
         └── GPU：cuBLAS / cuFFT / cuRAND
 
-GPU 接入：TornadoVM 放在 Adapter 之后，Panama FFM 做稳定地基
+native/GPU 接入：Panama FFM（JEP 454）做稳定边界
 ```
 
 ---
