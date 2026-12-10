@@ -92,25 +92,59 @@ public final class NumjaMath {
     }
 
     /**
-     * Element-wise exponential.
+     * Element-wise exponential (Vector API, incubator).
+     *
+     * <p>Phase 2 B3: uses {@code VectorOperators.EXP} which is ~2.2x faster
+     * than NumPy exp on large arrays with ~1 ULP accuracy (see
+     * test/results/exp-vector-findings.md). Requires
+     * {@code --add-modules jdk.incubator.vector} at compile and run.</p>
      *
      * @param a input array
      * @return new array with {@code exp(a[i])}
      */
     public static double[] exp(double[] a) {
         requireArray(a);
+        return io.github.snifferhu.numja.internal.VectorKernels.exp(a);
+    }
+
+    /**
+     * Element-wise exponential (scalar Math.exp reference).
+     *
+     * <p>Kept as the reference implementation; slower than the Vector API
+     * version on large inputs but retained for behavioural comparison.</p>
+     *
+     * @param a input array
+     * @return new array with {@code exp(a[i])}
+     */
+    public static double[] expScalar(double[] a) {
+        requireArray(a);
         double[] out = new double[a.length];
-        exp(a, out);
+        expScalar(a, out);
         return out;
     }
 
     /**
-     * Element-wise exponential into a caller-provided output array.
+     * Element-wise exponential into a caller-provided output array (Vector API).
+     *
+     * <p>The output may alias the input; each element is read before the same
+     * index is written.</p>
      *
      * @param a   input array
      * @param out output array, same length as {@code a}; may alias {@code a}
      */
     public static void exp(double[] a, double[] out) {
+        requireArray(a);
+        requireOutput(a, out);
+        io.github.snifferhu.numja.internal.VectorKernels.exp(a, out);
+    }
+
+    /**
+     * Element-wise exponential into a caller-provided output array (scalar reference).
+     *
+     * @param a   input array
+     * @param out output array, same length as {@code a}; may alias {@code a}
+     */
+    public static void expScalar(double[] a, double[] out) {
         requireArray(a);
         requireOutput(a, out);
         for (int i = 0; i < a.length; i++) {

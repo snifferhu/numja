@@ -102,6 +102,8 @@ def run_java(repo_root: Path, java_home: str | None, data_dir: Path) -> None:
     )
     command = [
         java,
+        "--add-modules",
+        "jdk.incubator.vector",
         "-cp",
         classpath,
         "io.github.snifferhu.numja.compare.CompareMain",
