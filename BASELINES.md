@@ -17,7 +17,8 @@ the tree.
 | Tag | Tag commit | Code commit | Date | Status | Scope |
 |---|---|---|---|---|---|
 | `v0.0.1` | `b1ee4be` | `f97b702` | 2026-12-09 | superseded by `v0.0.2` | Phase 2 A preallocated-output API; 21 tests; task A review: 需改 (F1–F3 open) |
-| `v0.0.2` | `139767e` | `8f078b6` | 2026-12-09 | **accepted baseline** (user, 2026-12-09) | F1–F3 rework: design piece recorded, alias `out==b` test, evidence re-stamped |
+| `v0.0.2` | `139767e` | `8f078b6` | 2026-12-09 | superseded by `v0.0.3` | F1–F3 rework: design piece recorded, alias `out==b` test, evidence re-stamped |
+| `v0.0.3` | `da779ef` | `da779ef` | 2026-12-10 | **accepted baseline** (user, 2026-12-10) | Phase 2 B: blocked/pairwise mean/var (default), exp vectorization via `VectorOperators.EXP` (2.2x NumPy), TornadoVM removed (native = Panama FFM), FFM experiment track; 21 tests + 36/36 NumPy correctness |
 
 > The tag points at the commit that **contains the evidence**. The evidence header's
 > `Git commit` is the code commit; it is the parent of the evidence commit by construction.
