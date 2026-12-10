@@ -29,7 +29,7 @@ SCALAR_VARIANTS = {
 }
 SERIAL_BASELINE = {"mean": "compensated", "var": "compensated",
                    "exp": "kernel", "add": "kernel", "mul": "kernel", "sqrt": "kernel"}
-DEFAULT_SIZES = [1_000_000, 10_000_000, 100_000_000]
+DEFAULT_SIZES = [1_000_000, 10_000_000, 100_000_000, 1_000_000_000]
 
 
 def load_average() -> str:
@@ -57,7 +57,7 @@ def run_java(repo_root: Path, java_home: str | None, main: str, csv_path: Path,
     else:
         classpath = f"{repo_root / 'target' / 'classes'}{os.pathsep}{repo_root / 'target' / 'test-classes'}"
         command = [java]
-    command += ["-Xms2g", "-Xmx8g", "-cp", classpath, main, str(csv_path), mode,
+    command += ["-Xms4g", "-Xmx24g", "-XX:+UseZGC", "-cp", classpath, main, str(csv_path), mode,
                 *[str(size) for size in sizes]]
     result = subprocess.run(command, capture_output=True, text=True)
     if result.returncode != 0:

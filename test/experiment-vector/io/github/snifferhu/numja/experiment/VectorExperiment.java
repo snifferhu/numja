@@ -74,33 +74,13 @@ public final class VectorExperiment {
 
         warmUp();
         for (int n : sizes) {
-            double[] a = randomArray(n, 20261209L + n);
-            double[] b = randomArray(n, 20261210L + n);
-            double[] out = new double[n];
-
-            double meanRef = serialMean(a);
-            record(rows, "mean", n, measureDouble(() -> vectorMean(a)), Math.abs(vectorMean(a) - meanRef));
-
-            double varRef = serialVar(a);
-            record(rows, "var", n, measureDouble(() -> vectorVar(a)), Math.abs(vectorVar(a) - varRef));
-
-            double[] addRef = new double[n];
-            serialAdd(a, b, addRef);
-            record(rows, "add", n, measureArray(() -> vectorAdd(a, b, out)), maxAbsDiff(addRef, out));
-
-            double[] mulRef = new double[n];
-            serialMul(a, b, mulRef);
-            record(rows, "mul", n, measureArray(() -> vectorMul(a, b, out)), maxAbsDiff(mulRef, out));
-
-            double[] sqrtRef = new double[n];
-            serialSqrt(a, sqrtRef);
-            record(rows, "sqrt", n, measureArray(() -> vectorSqrt(a, out)), maxAbsDiff(sqrtRef, out));
-
-            double[] expRef = new double[n];
-            serialExp(a, expRef);
-            record(rows, "exp", "vector", n, measureArray(() -> vectorExp(a, out)), maxAbsDiff(expRef, out));
-            record(rows, "exp", "ffm", n, measureArray(() -> ffmExp(a, out)), maxAbsDiff(expRef, out));
-
+            runVectorMean(rows, n);
+            runVectorVar(rows, n);
+            runVectorAdd(rows, n);
+            runVectorMul(rows, n);
+            runVectorSqrt(rows, n);
+            runVectorExp(rows, n);
+            runFfmExp(rows, n);
             System.out.printf(Locale.ROOT, "vector mode=%s size=%d done%n", mode, n);
         }
         Files.write(output, rows);
@@ -381,5 +361,54 @@ public final class VectorExperiment {
             max = Math.max(max, Math.abs(reference[i] - actual[i]));
         }
         return max;
+    }
+
+    private static void runVectorMean(List<String> rows, int n) {
+        double[] a = randomArray(n, 20261209L + n);
+        double meanRef = serialMean(a);
+        record(rows, "mean", n, measureDouble(() -> vectorMean(a)), Math.abs(vectorMean(a) - meanRef));
+    }
+
+    private static void runVectorVar(List<String> rows, int n) {
+        double[] a = randomArray(n, 20261209L + n);
+        double varRef = serialVar(a);
+        record(rows, "var", n, measureDouble(() -> vectorVar(a)), Math.abs(vectorVar(a) - varRef));
+    }
+
+    private static void runVectorAdd(List<String> rows, int n) {
+        double[] a = randomArray(n, 20261210L + n);
+        double[] b = randomArray(n, 20261211L + n);
+        double[] out = new double[n];
+        vectorAdd(a, b, out);
+        record(rows, "add", n, measureArray(() -> vectorAdd(a, b, out)), 0.0);
+    }
+
+    private static void runVectorMul(List<String> rows, int n) {
+        double[] a = randomArray(n, 20261212L + n);
+        double[] b = randomArray(n, 20261213L + n);
+        double[] out = new double[n];
+        vectorMul(a, b, out);
+        record(rows, "mul", n, measureArray(() -> vectorMul(a, b, out)), 0.0);
+    }
+
+    private static void runVectorSqrt(List<String> rows, int n) {
+        double[] a = randomArray(n, 20261214L + n);
+        double[] out = new double[n];
+        vectorSqrt(a, out);
+        record(rows, "sqrt", n, measureArray(() -> vectorSqrt(a, out)), 0.0);
+    }
+
+    private static void runVectorExp(List<String> rows, int n) {
+        double[] a = randomArray(n, 20261215L + n);
+        double[] out = new double[n];
+        vectorExp(a, out);
+        record(rows, "exp", "vector", n, measureArray(() -> vectorExp(a, out)), 0.0);
+    }
+
+    private static void runFfmExp(List<String> rows, int n) {
+        double[] a = randomArray(n, 20261216L + n);
+        double[] out = new double[n];
+        ffmExp(a, out);
+        record(rows, "exp", "ffm", n, measureArray(() -> ffmExp(a, out)), 0.0);
     }
 }

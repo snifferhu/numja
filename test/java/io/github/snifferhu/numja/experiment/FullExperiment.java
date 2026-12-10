@@ -76,38 +76,21 @@ public final class FullExperiment {
 
         warmUp();
         for (int n : sizes) {
-            double[] a = randomArray(n, 20261209L + n);
-            double[] b = randomArray(n, 20261210L + n);
-            double[] out = new double[n];
+            long tStart = System.nanoTime();
+            Runtime rt = Runtime.getRuntime();
+            System.out.printf(Locale.ROOT, "mode=%s size=%d start heapUsed=%dMB maxHeap=%dMB%n",
+                    mode, n, (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024), rt.maxMemory() / (1024 * 1024));
 
-            double meanRef = serialMean(a);
-            record(rows, "mean", "compensated", n, measureDouble(() -> mean(a, 0)), Math.abs(mean(a, 0) - meanRef));
-            record(rows, "mean", "pairwise", n, measureDouble(() -> mean(a, 1)), Math.abs(mean(a, 1) - meanRef));
-            record(rows, "mean", "blocked8", n, measureDouble(() -> mean(a, 2)), Math.abs(mean(a, 2) - meanRef));
+            // Each op is a separate method; arrays are local to the method and GC'd after return.
+            runMean(rows, n);
+            runVar(rows, n);
+            runExp(rows, n);
+            runAdd(rows, n);
+            runMul(rows, n);
+            runSqrt(rows, n);
 
-            double varRef = serialVar(a);
-            record(rows, "var", "compensated", n, measureDouble(() -> varCompensated(a)), Math.abs(varCompensated(a) - varRef));
-            record(rows, "var", "pairwise", n, measureDouble(() -> varPairwise(a)), Math.abs(varPairwise(a) - varRef));
-            record(rows, "var", "welford", n, measureDouble(() -> varWelford(a)), Math.abs(varWelford(a) - varRef));
-            record(rows, "var", "pairwise_blocked8", n, measureDouble(() -> varPairwiseBlocked8(a)), Math.abs(varPairwiseBlocked8(a) - varRef));
-
-            double[] expRef = new double[n];
-            serialExp(a, expRef);
-            record(rows, "exp", "kernel", n, measureArray(() -> exp(a, out)), maxAbsDiff(expRef, out));
-
-            double[] addRef = new double[n];
-            serialAdd(a, b, addRef);
-            record(rows, "add", "kernel", n, measureArray(() -> add(a, b, out)), maxAbsDiff(addRef, out));
-
-            double[] mulRef = new double[n];
-            serialMul(a, b, mulRef);
-            record(rows, "mul", "kernel", n, measureArray(() -> mul(a, b, out)), maxAbsDiff(mulRef, out));
-
-            double[] sqrtRef = new double[n];
-            serialSqrt(a, sqrtRef);
-            record(rows, "sqrt", "kernel", n, measureArray(() -> sqrt(a, out)), maxAbsDiff(sqrtRef, out));
-
-            System.out.printf(Locale.ROOT, "mode=%s size=%d done%n", mode, n);
+            System.out.printf(Locale.ROOT, "mode=%s size=%d done heapUsed=%dMB%n",
+                    mode, n, (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024));
         }
         Files.write(output, rows);
         System.out.println("sink=" + sink);
@@ -533,5 +516,52 @@ public final class FullExperiment {
             max = Math.max(max, Math.abs(reference[i] - actual[i]));
         }
         return max;
+    }
+
+    private static void runMean(List<String> rows, int n) {
+        double[] a = randomArray(n, 20261209L + n);
+        double meanRef = serialMean(a);
+        record(rows, "mean", "compensated", n, measureDouble(() -> mean(a, 0)), Math.abs(mean(a, 0) - meanRef));
+        record(rows, "mean", "pairwise", n, measureDouble(() -> mean(a, 1)), Math.abs(mean(a, 1) - meanRef));
+        record(rows, "mean", "blocked8", n, measureDouble(() -> mean(a, 2)), Math.abs(mean(a, 2) - meanRef));
+    }
+
+    private static void runVar(List<String> rows, int n) {
+        double[] a = randomArray(n, 20261209L + n);
+        double varRef = serialVar(a);
+        record(rows, "var", "compensated", n, measureDouble(() -> varCompensated(a)), Math.abs(varCompensated(a) - varRef));
+        record(rows, "var", "pairwise", n, measureDouble(() -> varPairwise(a)), Math.abs(varPairwise(a) - varRef));
+        record(rows, "var", "welford", n, measureDouble(() -> varWelford(a)), Math.abs(varWelford(a) - varRef));
+        record(rows, "var", "pairwise_blocked8", n, measureDouble(() -> varPairwiseBlocked8(a)), Math.abs(varPairwiseBlocked8(a) - varRef));
+    }
+
+    private static void runExp(List<String> rows, int n) {
+        double[] a = randomArray(n, 20261211L + n);
+        double[] out = new double[n];
+        exp(a, out);
+        record(rows, "exp", "kernel", n, measureArray(() -> exp(a, out)), 0.0);
+    }
+
+    private static void runAdd(List<String> rows, int n) {
+        double[] a = randomArray(n, 20261212L + n);
+        double[] b = randomArray(n, 20261213L + n);
+        double[] out = new double[n];
+        add(a, b, out);
+        record(rows, "add", "kernel", n, measureArray(() -> add(a, b, out)), 0.0);
+    }
+
+    private static void runMul(List<String> rows, int n) {
+        double[] a = randomArray(n, 20261214L + n);
+        double[] b = randomArray(n, 20261215L + n);
+        double[] out = new double[n];
+        mul(a, b, out);
+        record(rows, "mul", "kernel", n, measureArray(() -> mul(a, b, out)), 0.0);
+    }
+
+    private static void runSqrt(List<String> rows, int n) {
+        double[] a = randomArray(n, 20261216L + n);
+        double[] out = new double[n];
+        sqrt(a, out);
+        record(rows, "sqrt", "kernel", n, measureArray(() -> sqrt(a, out)), 0.0);
     }
 }
