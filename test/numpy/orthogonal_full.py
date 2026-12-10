@@ -21,7 +21,7 @@ MODES = ["SERIAL", "PLATFORM8", "VIRTUAL8"]
 OPS = ["mean", "var", "exp", "add", "mul", "sqrt"]
 SCALAR_VARIANTS = {
     "mean": ["compensated", "pairwise", "blocked8"],
-    "var": ["compensated", "pairwise", "welford"],
+    "var": ["compensated", "pairwise", "pairwise_blocked8", "welford"],
     "exp": ["kernel"],
     "add": ["kernel"],
     "mul": ["kernel"],
@@ -70,8 +70,9 @@ def compile_vector(repo_root: Path, java_home: str | None) -> None:
     out = repo_root / "test" / "data" / "vector-classes"
     out.mkdir(parents=True, exist_ok=True)
     source = repo_root / "test" / "experiment-vector" / "io" / "github" / "snifferhu" / "numja" / "experiment" / "VectorExperiment.java"
+    ffm_source = repo_root / "test" / "experiment-vector" / "io" / "github" / "snifferhu" / "numja" / "experiment" / "FfmKernels.java"
     command = [javac, "--add-modules", "jdk.incubator.vector",
-               "-cp", str(repo_root / "target" / "classes"), "-d", str(out), str(source)]
+               "-cp", str(repo_root / "target" / "classes"), "-d", str(out), str(source), str(ffm_source)]
     result = subprocess.run(command, capture_output=True, text=True)
     if result.returncode != 0:
         raise RuntimeError(result.stdout + result.stderr)
@@ -169,7 +170,12 @@ def render(rows: list[dict], environment: dict, load_start: str, load_end: str,
                 continue
             base = by_key.get(("scalar", op, SERIAL_BASELINE[op], "SERIAL", n))
             for family in ["scalar", "vector"]:
-                variants = (SCALAR_VARIANTS[op] if family == "scalar" else ["vector"])
+                if family == "scalar":
+                    variants = SCALAR_VARIANTS[op]
+                elif op == "exp":
+                    variants = ["vector", "ffm"]
+                else:
+                    variants = ["vector"]
                 for variant in variants:
                     for mode in MODES:
                         row = by_key.get((family, op, variant, mode, n))

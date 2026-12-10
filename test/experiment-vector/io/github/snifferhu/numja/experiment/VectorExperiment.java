@@ -96,6 +96,11 @@ public final class VectorExperiment {
             serialSqrt(a, sqrtRef);
             record(rows, "sqrt", n, measureArray(() -> vectorSqrt(a, out)), maxAbsDiff(sqrtRef, out));
 
+            double[] expRef = new double[n];
+            serialExp(a, expRef);
+            record(rows, "exp", "vector", n, measureArray(() -> vectorExp(a, out)), maxAbsDiff(expRef, out));
+            record(rows, "exp", "ffm", n, measureArray(() -> ffmExp(a, out)), maxAbsDiff(expRef, out));
+
             System.out.printf(Locale.ROOT, "vector mode=%s size=%d done%n", mode, n);
         }
         Files.write(output, rows);
@@ -125,8 +130,12 @@ public final class VectorExperiment {
     }
 
     private static void record(List<String> rows, String op, int n, double[] stats, double accuracy) {
-        rows.add(String.format(Locale.ROOT, "%s,vector,%s,%d,%.4f,%.4f,%.4f,%.3e",
-                op, mode, n, stats[0], stats[1], stats[2], accuracy));
+        record(rows, op, "vector", n, stats, accuracy);
+    }
+
+    private static void record(List<String> rows, String op, String variant, int n, double[] stats, double accuracy) {
+        rows.add(String.format(Locale.ROOT, "%s,%s,%s,%d,%.4f,%.4f,%.4f,%.3e",
+                op, variant, mode, n, stats[0], stats[1], stats[2], accuracy));
     }
 
     private static double[] measureDouble(DoubleTask task) {
@@ -304,6 +313,24 @@ public final class VectorExperiment {
         });
     }
 
+    /** exp via Math.exp scalar (no Vector API exp); used as vector-family exp reference. */
+    private static void vectorExp(double[] a, double[] out) {
+        forEachChunk(a.length, (from, to) -> {
+            for (int i = from; i < to; i++) {
+                out[i] = Math.exp(a[i]);
+            }
+        });
+    }
+
+    /** exp via FFM downcall to libm sqrt-free exp; one call per element. */
+    private static void ffmExp(double[] a, double[] out) {
+        forEachChunk(a.length, (from, to) -> {
+            for (int i = from; i < to; i++) {
+                out[i] = FfmKernels.exp(a[i]);
+            }
+        });
+    }
+
     // --- scalar references ---
 
     private static double serialMean(double[] a) {
@@ -339,6 +366,12 @@ public final class VectorExperiment {
     private static void serialSqrt(double[] a, double[] out) {
         for (int i = 0; i < a.length; i++) {
             out[i] = Math.sqrt(a[i]);
+        }
+    }
+
+    private static void serialExp(double[] a, double[] out) {
+        for (int i = 0; i < a.length; i++) {
+            out[i] = Math.exp(a[i]);
         }
     }
 

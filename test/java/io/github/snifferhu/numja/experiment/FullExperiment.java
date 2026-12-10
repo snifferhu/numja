@@ -89,6 +89,7 @@ public final class FullExperiment {
             record(rows, "var", "compensated", n, measureDouble(() -> varCompensated(a)), Math.abs(varCompensated(a) - varRef));
             record(rows, "var", "pairwise", n, measureDouble(() -> varPairwise(a)), Math.abs(varPairwise(a) - varRef));
             record(rows, "var", "welford", n, measureDouble(() -> varWelford(a)), Math.abs(varWelford(a) - varRef));
+            record(rows, "var", "pairwise_blocked8", n, measureDouble(() -> varPairwiseBlocked8(a)), Math.abs(varPairwiseBlocked8(a) - varRef));
 
             double[] expRef = new double[n];
             serialExp(a, expRef);
@@ -128,7 +129,7 @@ public final class FullExperiment {
         double[] b = randomArray(1_000_000, 2L);
         double[] out = new double[a.length];
         mean(a, 0); mean(a, 1); mean(a, 2);
-        varCompensated(a); varPairwise(a); varWelford(a);
+        varCompensated(a); varPairwise(a); varWelford(a); varPairwiseBlocked8(a);
         exp(a, out); add(a, b, out); mul(a, b, out); sqrt(a, out);
     }
 
@@ -377,6 +378,42 @@ public final class FullExperiment {
         }
         int mid = from + (n >>> 1);
         return pairwiseSquared(a, from, mid, mean) + pairwiseSquared(a, mid, to, mean);
+    }
+
+    private static double varPairwiseBlocked8(double[] a) {
+        double mean = mean(a, 2);
+        double sum = sumChunks(a.length, (from, to) -> blockedSquared(a, from, to, mean));
+        return sum / (a.length - 1);
+    }
+
+    private static double blockedSquared(double[] a, int from, int to, double mean) {
+        double[] acc = new double[8];
+        int i = from;
+        for (; i + 8 <= to; i += 8) {
+            double d0 = a[i] - mean;
+            double d1 = a[i + 1] - mean;
+            double d2 = a[i + 2] - mean;
+            double d3 = a[i + 3] - mean;
+            double d4 = a[i + 4] - mean;
+            double d5 = a[i + 5] - mean;
+            double d6 = a[i + 6] - mean;
+            double d7 = a[i + 7] - mean;
+            acc[0] += d0 * d0;
+            acc[1] += d1 * d1;
+            acc[2] += d2 * d2;
+            acc[3] += d3 * d3;
+            acc[4] += d4 * d4;
+            acc[5] += d5 * d5;
+            acc[6] += d6 * d6;
+            acc[7] += d7 * d7;
+        }
+        double sum = (acc[0] + acc[1]) + (acc[2] + acc[3])
+                + ((acc[4] + acc[5]) + (acc[6] + acc[7]));
+        for (; i < to; i++) {
+            double d = a[i] - mean;
+            sum += d * d;
+        }
+        return sum;
     }
 
     private static double varWelford(double[] a) {
