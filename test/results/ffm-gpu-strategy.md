@@ -93,3 +93,17 @@
 | §14.2 | 追加裁决记录 |
 
 待划项 1–7 仍待用户裁。检查器：模板 99/99、profiles 33/33、check_all 10/10、词法 OK。
+
+
+## 事实更正（2026-12-11，用户质询触发）
+
+用户问「本机不是 1050 的显卡么」。核查：
+
+| 项 | 实测 |
+|---|---|
+| GPU 硬件 | **有**：GTX 1050 Mobile（GP107M，2GB VRAM）＋Intel HD 630 核显 |
+| 内核驱动 | 已加载：nvidia/nvidia_uvm/nvidia_drm 580.196.07；PCI 已绑定 |
+| 用户态库 | libcuda.so.580、libnvidia-ml.so.580 在位 |
+| agent 执行环境 | **不可用**：/dev/nvidia* 不存在；cuInit(0)=100（No CUDA device）；nvidia-smi 通信失败；no-new-privileges 无法 sudo 修复 |
+
+此前「宿主无 NVIDIA GPU」断言错误（只扫 VGA 行漏看 3D controller 行）。设计件 D-NUMJA-20261211-01 已更正（§10 F 风险、§13.6、§13.8 项 7、§13.5 反例补 1050 尺寸上限——2GB VRAM 放不进 1e9 级数组，GPU 轴尺寸上限建议 ≤5e7 double/数组）。
