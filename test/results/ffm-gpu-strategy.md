@@ -108,3 +108,13 @@
 | agent 完整权限（danger-full-access 审批后） | **完全可用**：nvidia-smi 正常（CUDA 13.0）；cuInit=0、device count=1；/dev/nvidia* crw-rw-rw- 全开放；显存 4096MiB（已用 5MiB） |
 
 此前「宿主无 NVIDIA GPU」断言错误（只扫 VGA 行漏看 3D controller 行）；「agent 环境不可用」也需修正为「默认沙箱不可见，完整权限下完全可用」。设计件 D-NUMJA-20261211-01 已更正（§10 F 风险降为低-中、§13.5 反例 GPU 轴尺寸上限 ≤2e8 double/数组（4GB VRAM）、§13.6、§13.8 项 7）。
+### GPU/BLAS 库探针实测（2026-12-11，完整权限下）
+
+| 探针 | 实测 | 含义 |
+|---|---|---|
+| 计算能力 | **6.1**（Pascal GP107） | FP64=1/32 FP32（消费 Pascal 通病）——GPU 轴主战场是 FP32 |
+| libcublas | /usr/lib 下**未找到** | ffm-gpu 施工前需解决供给：pip nvidia-cublas-cu12／系统包／FFM 直调 driver API＋预编译 kernel（最轻路线） |
+| libopenblas | 系统级未找到；scipy-openblas 静态库在位（/opt/_internal/cpython-3.11.14/.../scipy_openblas64/lib） | ffm-cpu 轴可先用它打通链路 |
+| /usr/local/cuda* | 不存在 | 无 CUDA Toolkit；FFM 走 driver API（libcuda.so.1，cuInit=0 已验证）不需要 toolkit |
+
+**结论**：GPU 轴「硬件在、驱动在、toolkit 缺、cuBLAS 缺」——FFM driver API 路线恰好绕开 toolkit 依赖，比 JNI/CuPy 更轻；cuBLAS 级库需先解决供给。
