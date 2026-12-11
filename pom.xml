@@ -36,6 +36,7 @@
   </scm>
 
   <properties>
+    <numja.cublas.lib></numja.cublas.lib>
     <maven.compiler.release>22</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
@@ -103,7 +104,7 @@
         <artifactId>maven-surefire-plugin</artifactId>
         <version>3.5.4</version>
         <configuration>
-          <argLine>--add-modules jdk.incubator.vector</argLine>
+          <argLine>--add-modules jdk.incubator.vector -Dnumja.cublas.lib=${numja.cublas.lib}</argLine>
         </configuration>
       </plugin>
       <plugin>
