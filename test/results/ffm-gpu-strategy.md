@@ -1,0 +1,77 @@
+# Java + FFM + GPU 战略分析（2026-12-11）
+
+## 用户洞察
+
+> 等下其实还值得拉入 java + FFM 的能力覆盖，本身与 numpy 拼，还在于能方便的用 ffm 去利用底层 GPU 的深度优化能力。
+
+## NumPy 的 GPU 路径
+
+| 库 | GPU 支持 | 路径 |
+|---|---|---|
+| NumPy | ❌ 无 | 需借助 CuPy/JAX/PyTorch/TensorFlow |
+| CuPy | ✅ | CUDA/cuBLAS/cuDNN |
+| JAX | ✅ | XLA → CUDA |
+| PyTorch | ✅ | CUDA/cuDNN/cuBLAS |
+| TensorFlow | ✅ | CUDA/cuDNN/cuBLAS |
+
+**结论**：NumPy 本身不支持 GPU；需额外库。
+
+## numja 的 GPU 路径（FFM）
+
+| 项 | 说明 |
+|---|---|
+| FFM | Project Panama, JEP 454, JDK 22+ |
+| 能力 | 直接调 native 库（CUDA/cuBLAS/cuDNN/cuFFT/cuSPARSE） |
+| 优势 | 无需 JNI（复杂易错）；FFM 更简洁安全 |
+| 内存 | Java GC 管堆内存；FFM Arena 管 native 内存 |
+
+## FFM + GPU 优势
+
+1. **Java 可直接调 CUDA/cuBLAS/cuDNN**，无需中间层（对比：Python 需 CuPy 等额外库）。
+2. **内存安全**：Java GC + FFM Arena 管理 native 内存。
+3. **GPU massive parallelism**：可利用 GPU 做数值计算加速。
+4. **竞争力**：numja 可 GPU 加速，NumPy 需额外库（CuPy/JAX/PyTorch）。
+
+## FFM + GPU 挑战
+
+1. **GPU 内存管理**：需 cudaMalloc/cudaFree（或 FFM Arena 封装）。
+2. **GPU 数据传输**：需 cudaMemcpy（host↔device）。
+3. **GPU kernel launch**：需封装 CUDA kernel 调用。
+4. **GPU 同步**：需处理异步执行与同步。
+
+## numja 用 FFM + GPU 能做什么
+
+| 算子 | GPU 库 | 说明 |
+|---|---|---|
+| exp | cuBLAS/cuDNN | GPU 加速指数 |
+| matmul | cuBLAS | GPU 加速矩阵乘法 |
+| conv2d | cuDNN | GPU 加速卷积 |
+| fft | cuFFT | GPU 加速傅里叶变换 |
+| sparse | cuSPARSE | GPU 加速稀疏运算 |
+
+## 战略意义
+
+**numja 的竞争力不仅是 CPU 计算，而是能方便地用 FFM 利用 GPU 深度优化。**
+
+这是 NumPy 本身做不到的（NumPy 需额外库如 CuPy）。numja 可通过 FFM 直接调 CUDA/cuBLAS/cuDNN，实现 GPU 加速，且无需中间层。
+
+## 对设计的影响
+
+| 选项 | 说明 | 代价 | 收益 |
+|---|---|---|---|
+| **A 更新当前设计** | D-NUMJA-20261211-01 加入 FFM + GPU | 设计变广 | 单一设计覆盖 CPU+GPU |
+| **B 起新设计件** | Phase 2 E FFM + GPU 集成 | 独立设计 | 聚焦 FFM + GPU |
+| **C 新增正交轴** | 表示轴：scalar/vector/ffm-cpu/ffm-gpu | 集成到现有框架 | GPU 成为正交维度 |
+
+## 建议
+
+1. **先裁方向**：A/B/C 三选一。
+2. **若选 A**：更新 D-NUMJA-20261211-01，加入 FFM + GPU 章节。
+3. **若选 B**：起新设计件 D-NUMJA-20261211-02（Phase 2 E FFM + GPU 集成）。
+4. **若选 C**：在正交分解中新增「表示」轴（scalar/vector/ffm-cpu/ffm-gpu）。
+
+## 下一步
+
+- 用户裁方向（A/B/C）。
+- 若裁 A 或 C，更新当前设计。
+- 若裁 B，起新设计件。
