@@ -1,6 +1,7 @@
 package io.github.snifferhu.numja;
 
 import io.github.snifferhu.numja.internal.FfmCublas;
+import io.github.snifferhu.numja.internal.FfmOpenBlas;
 
 /**
  * Public entry point for matrix multiplication operations.
@@ -76,7 +77,12 @@ public final class NumjaMatmul {
      */
     public static void sgemm(float[] a, float[] b, float[] c, int m, int k, int n) {
         validateDimensions(a, b, c, m, k, n);
-        sgemmScalar(a, b, c, m, k, n);
+        // Try OpenBLAS if available, otherwise fall back to scalar
+        if (FfmOpenBlas.isAvailable()) {
+            FfmOpenBlas.sgemm(a, b, c, m, k, n);
+        } else {
+            sgemmScalar(a, b, c, m, k, n);
+        }
     }
 
     /**
@@ -158,5 +164,23 @@ public final class NumjaMatmul {
      */
     public static String getGpuUnavailableReason() {
         return FfmCublas.getUnavailableReason();
+    }
+
+    /**
+     * Checks if OpenBLAS CPU native acceleration is available.
+     *
+     * @return true if OpenBLAS is available
+     */
+    public static boolean isOpenBlasAvailable() {
+        return FfmOpenBlas.isAvailable();
+    }
+
+    /**
+     * Returns a description of why OpenBLAS is not available, or null if available.
+     *
+     * @return error description or null
+     */
+    public static String getOpenBlasUnavailableReason() {
+        return FfmOpenBlas.getUnavailableReason();
     }
 }
