@@ -169,6 +169,78 @@ public final class NumjaArray2D {
         return new NumjaArray2D(Arrays.copyOf(data, data.length), rows, cols);
     }
 
+    /**
+     * Broadcasting addition: 2D + 1D (row vector).
+     *
+     * <p>The 1D vector is broadcast across all rows:
+     * result[i][j] = this[i][j] + vec[j]</p>
+     *
+     * @param vec 1D vector of length cols
+     * @return new array with broadcasted addition
+     * @throws IllegalArgumentException if vec.length != cols
+     */
+    public NumjaArray2D add(float[] vec) {
+        if (vec.length != cols) {
+            throw new IllegalArgumentException(
+                    "Broadcast shape mismatch: 2D has " + cols + " cols, vec has " + vec.length);
+        }
+        float[] result = new float[data.length];
+        for (int i = 0; i < rows; i++) {
+            int rowOffset = i * cols;
+            for (int j = 0; j < cols; j++) {
+                result[rowOffset + j] = data[rowOffset + j] + vec[j];
+            }
+        }
+        return new NumjaArray2D(result, rows, cols);
+    }
+
+    /**
+     * Broadcasting addition: 2D + 1D (column vector).
+     *
+     * <p>The 1D vector is broadcast across all columns:
+     * result[i][j] = this[i][j] + vec[i]</p>
+     *
+     * @param vec 1D vector of length rows
+     * @return new array with broadcasted addition
+     * @throws IllegalArgumentException if vec.length != rows
+     */
+    public NumjaArray2D addCol(float[] vec) {
+        if (vec.length != rows) {
+            throw new IllegalArgumentException(
+                    "Broadcast shape mismatch: 2D has " + rows + " rows, vec has " + vec.length);
+        }
+        float[] result = new float[data.length];
+        for (int i = 0; i < rows; i++) {
+            int rowOffset = i * cols;
+            float vecVal = vec[i];
+            for (int j = 0; j < cols; j++) {
+                result[rowOffset + j] = data[rowOffset + j] + vecVal;
+            }
+        }
+        return new NumjaArray2D(result, rows, cols);
+    }
+
+    /**
+     * Broadcasting multiplication: 2D * 1D (row vector).
+     *
+     * @param vec 1D vector of length cols
+     * @return new array with broadcasted multiplication
+     */
+    public NumjaArray2D mul(float[] vec) {
+        if (vec.length != cols) {
+            throw new IllegalArgumentException(
+                    "Broadcast shape mismatch: 2D has " + cols + " cols, vec has " + vec.length);
+        }
+        float[] result = new float[data.length];
+        for (int i = 0; i < rows; i++) {
+            int rowOffset = i * cols;
+            for (int j = 0; j < cols; j++) {
+                result[rowOffset + j] = data[rowOffset + j] * vec[j];
+            }
+        }
+        return new NumjaArray2D(result, rows, cols);
+    }
+
     @Override
     public String toString() {
         StringBuilder sb = new StringBuilder();
