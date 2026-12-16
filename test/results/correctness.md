@@ -1,7 +1,7 @@
 # Correctness: numja vs NumPy
 
-- Generated: 2026-12-10T14:00:56+08:00
-- Git commit: 0dd2e3c
+- Generated: 2026-12-16T12:01:14+08:00
+- Git commit: 62b3f20
 - Java: java version "25.0.1" 2025-10-21 LTS
 - Python: 3.11.6 / NumPy 2.4.6
 - CPU: Intel(R) Core(TM) i7-7700HQ CPU @ 2.80GHz (8 cores)
