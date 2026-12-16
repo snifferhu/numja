@@ -3,7 +3,7 @@
 **任务**: T-NUMJA-20261216-02 复核遗留：LU 尺寸 100×100＋numpy 对照 Java 集成  
 **日期**: 2026-12-16  
 **会话**: 20261216-lead  
-**上游**: 复核 V-NUMJA-20261216-01 附录；用户 2026-12-16 裁 B
+**上游**: 复核 V-NUMJA-20261216-01 附录；用户 2026-12-16 裁 B；复核 V-NUMJA-20261216-03 需改，用户裁 A（驳回修改）
 
 ---
 
@@ -16,18 +16,26 @@
 
 沿用既有 `correctness.py`＋`CompareMain` 二进制互操作模式：
 
-1. `test/numpy/linalg_compare.py`（重写）：生成确定性输入（种子 20261216）→ 调 CompareMain → 对照 numpy/scipy → 落 `test/results/linalg-numpy-compare.{md,json}`
-2. `CompareMain.java`：新增 linalg 段（条件执行，不影响既有 element-wise 路径）——读 `linalg_in.bin`/`linalg_meta.txt`/`linalg_spd_in.bin`/`linalg_qr_in.bin`/`linalg_qr_meta.txt`，写 `out_lu.bin`/`out_lu_perm.bin`/`out_qr.bin`/`out_chol.bin`
+1. `test/numpy/linalg_compare.py`：生成确定性输入（种子 20261216）→ 调 CompareMain → 对照 numpy/scipy → 落 `test/results/linalg-numpy-compare.{md,json}`
+2. `CompareMain.java`：新增 linalg 段（条件执行，不影响既有 element-wise 路径）
 
-**对照口径**（约定差异如实记录）：
+**对照口径：逐元素**（复核 V-03 整改后）：
 
-| 检查 | 尺寸 | 口径 | Java 最大误差 | numpy 参照误差 | 结果 |
-|---|---|---|---|---|---|
-| Cholesky | 100×100 | 唯一分解，逐元素直接对照 | 7.105e-15 | — | 通过 |
-| LU | 100×100 | P×L×U 重建对照（约定不同，不逐元素比 L/U 本体） | 6.550e-15 | 7.327e-15 | 通过 |
-| QR | 40×30 | Q×R 重建对照＋Q 正交性 | 3.497e-15 | 1.776e-15 | 通过 |
+- Cholesky：唯一分解，L 与 `np.linalg.cholesky` 直接比对
+- LU：Java perm 构造置换矩阵 P，与 `scipy.linalg.lu` 的 P/L/U 直接比对
+- QR：`np.linalg.qr(mode='complete')` 取完整 Q(40×40)、R(40×30) 直接比对，另验 Q 正交性
 
-容差 ATOL=1e-10。**3/3 通过**。
+| 检查 | 尺寸 | Java 最大误差 | 结果 |
+|---|---|---|---|
+| cholesky_L | 100×100 | 7.105e-15 | ✅ |
+| lu_P | 100×100 | 0.000e+00 | ✅ |
+| lu_L | 100×100 | 1.057e-14 | ✅ |
+| lu_U | 100×100 | 8.527e-14 | ✅ |
+| qr_Q | 40×30 | 6.245e-16 | ✅ |
+| qr_R | 40×30 | 4.441e-15 | ✅ |
+| qr_orthogonality | 40×30 | 1.110e-15 | ✅ |
+
+容差 ATOL=1e-10。**7/7 通过**。
 
 ## 3 回归
 
@@ -39,7 +47,7 @@
 | 完成定义 | 状态 |
 |---|---|
 | ①LU 测试 100×100 重建 < 1e-10 | 通过 |
-| ②numpy 对照 Java 侧跑通并落证据 | 通过（3/3） |
+| ②numpy 对照 Java 侧逐元素跑通并落证据 | 通过（7/7） |
 
 **任务判定**: 2/2 完成。
 

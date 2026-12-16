@@ -2,31 +2,58 @@
   "atol": 1e-10,
   "rtol": 1e-12,
   "seed": 20261216,
-  "passed": 3,
-  "total": 3,
+  "passed": 7,
+  "total": 7,
   "checks": [
     {
-      "op": "cholesky",
+      "op": "cholesky_L",
       "n": 100,
       "max_abs_err": 7.105427357601002e-15,
       "tol": 1e-10,
       "pass": true
     },
     {
-      "op": "lu_reconstruction",
+      "op": "lu_P",
       "n": 100,
-      "max_abs_err": 6.5503158452884236e-15,
-      "numpy_ref_err": 7.327471962526033e-15,
+      "max_abs_err": 0.0,
       "tol": 1e-10,
       "pass": true
     },
     {
-      "op": "qr_reconstruction",
+      "op": "lu_L",
+      "n": 100,
+      "max_abs_err": 1.0574874309554616e-14,
+      "tol": 1e-10,
+      "pass": true
+    },
+    {
+      "op": "lu_U",
+      "n": 100,
+      "max_abs_err": 8.526512829121202e-14,
+      "tol": 1e-10,
+      "pass": true
+    },
+    {
+      "op": "qr_Q",
       "m": 40,
       "n": 30,
-      "max_abs_err": 3.497202527569243e-15,
-      "ortho_err": 1.1102230246251565e-15,
-      "numpy_ref_err": 1.7763568394002505e-15,
+      "max_abs_err": 6.245004513516506e-16,
+      "tol": 1e-10,
+      "pass": true
+    },
+    {
+      "op": "qr_R",
+      "m": 40,
+      "n": 30,
+      "max_abs_err": 4.440892098500626e-15,
+      "tol": 1e-10,
+      "pass": true
+    },
+    {
+      "op": "qr_orthogonality",
+      "m": 40,
+      "n": 30,
+      "max_abs_err": 1.1102230246251565e-15,
       "tol": 1e-10,
       "pass": true
     }
