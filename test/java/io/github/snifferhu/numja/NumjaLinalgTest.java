@@ -11,8 +11,8 @@ class NumjaLinalgTest {
 
     @Test
     void testLUReconstruction() {
-        // Test: A = P × L × U
-        int n = 50;
+        // Test: A = P × L × U (100×100 per R-NUMJA-20261215-01 §3 signal 1)
+        int n = 100;
         double[] a = randomMatrix(n, n, 42);
         NumjaLinalg.LUResult lu = NumjaLinalg.lu(Arrays.copyOf(a, a.length), n, n);
         
