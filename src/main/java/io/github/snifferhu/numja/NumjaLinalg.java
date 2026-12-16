@@ -1,5 +1,6 @@
 package io.github.snifferhu.numja;
 
+import io.github.snifferhu.numja.internal.FfmOpenBlas;
 import java.util.Arrays;
 
 /**
@@ -535,4 +536,699 @@ public final class NumjaLinalg {
 
         return l;
     }
+
+    // ==================== SVD (route A: one-sided Jacobi) ====================
+
+    /** Result of SVD: A = U * diag(S) * Vt (row-major). */
+    public static final class SVDResult {
+        private final double[] u;
+        private final double[] s;
+        private final double[] vt;
+        private final int m;
+        private final int n;
+
+        SVDResult(double[] u, double[] s, double[] vt, int m, int n) {
+            this.u = u;
+            this.s = s;
+            this.vt = vt;
+            this.m = m;
+            this.n = n;
+        }
+
+        public double[] getU() { return u; }
+        public double[] getS() { return s; }
+        public double[] getVt() { return vt; }
+        public int rows() { return m; }
+        public int cols() { return n; }
+        /** Number of columns in U. */
+        public int uCols() { return m == 0 ? 0 : u.length / m; }
+        /** Number of rows in Vt. */
+        public int vtRows() { return n == 0 ? 0 : vt.length / n; }
+    }
+
+    /** fp32 SVD result. */
+    public static final class SVDResultF {
+        private final float[] u;
+        private final float[] s;
+        private final float[] vt;
+        private final int m;
+        private final int n;
+
+        SVDResultF(float[] u, float[] s, float[] vt, int m, int n) {
+            this.u = u;
+            this.s = s;
+            this.vt = vt;
+            this.m = m;
+            this.n = n;
+        }
+
+        public float[] getU() { return u; }
+        public float[] getS() { return s; }
+        public float[] getVt() { return vt; }
+        public int rows() { return m; }
+        public int cols() { return n; }
+        public int uCols() { return m == 0 ? 0 : u.length / m; }
+        public int vtRows() { return n == 0 ? 0 : vt.length / n; }
+    }
+
+    /**
+     * SVD route A: one-sided Jacobi, pure Java scalar, double precision.
+     * A = U * diag(S) * Vt with S in descending order.
+     */
+    public static SVDResult svdJacobi(double[] a, int m, int n, boolean fullMatrices) {
+        if (a.length != m * n) {
+            throw new IllegalArgumentException("Array size mismatch");
+        }
+        int k = Math.min(m, n);
+        boolean transposed = m < n;
+        int rows = transposed ? n : m;
+        int cols = transposed ? m : n;
+
+        double[] b = new double[rows * cols];
+        if (transposed) {
+            for (int i = 0; i < m; i++) {
+                for (int j = 0; j < n; j++) {
+                    b[j * m + i] = a[i * n + j];
+                }
+            }
+        } else {
+            System.arraycopy(a, 0, b, 0, m * n);
+        }
+
+        double[] v = new double[cols * cols];
+        for (int i = 0; i < cols; i++) {
+            v[i * cols + i] = 1.0;
+        }
+
+        final double eps = 1e-15;
+        final int maxSweeps = 100;
+        for (int sweep = 0; sweep < maxSweeps; sweep++) {
+            boolean converged = true;
+            for (int p = 0; p < cols - 1; p++) {
+                for (int q = p + 1; q < cols; q++) {
+                    double alpha = 0.0, beta = 0.0, gamma = 0.0;
+                    for (int i = 0; i < rows; i++) {
+                        double bp = b[i * cols + p];
+                        double bq = b[i * cols + q];
+                        alpha += bp * bp;
+                        beta += bq * bq;
+                        gamma += bp * bq;
+                    }
+                    if (alpha == 0.0 || beta == 0.0) {
+                        continue;
+                    }
+                    if (Math.abs(gamma) <= eps * Math.sqrt(alpha * beta)) {
+                        continue;
+                    }
+                    converged = false;
+                    double zeta = (beta - alpha) / (2.0 * gamma);
+                    double t = (zeta == 0.0) ? 1.0
+                            : Math.signum(zeta) / (Math.abs(zeta) + Math.sqrt(1.0 + zeta * zeta));
+                    double c = 1.0 / Math.sqrt(1.0 + t * t);
+                    double srot = c * t;
+                    for (int i = 0; i < rows; i++) {
+                        double bp = b[i * cols + p];
+                        double bq = b[i * cols + q];
+                        b[i * cols + p] = c * bp - srot * bq;
+                        b[i * cols + q] = srot * bp + c * bq;
+                    }
+                    for (int i = 0; i < cols; i++) {
+                        double vp = v[i * cols + p];
+                        double vq = v[i * cols + q];
+                        v[i * cols + p] = c * vp - srot * vq;
+                        v[i * cols + q] = srot * vp + c * vq;
+                    }
+                }
+            }
+            if (converged) {
+                break;
+            }
+        }
+
+        double[] sigma = new double[cols];
+        for (int j = 0; j < cols; j++) {
+            double sum = 0.0;
+            for (int i = 0; i < rows; i++) {
+                double x = b[i * cols + j];
+                sum += x * x;
+            }
+            sigma[j] = Math.sqrt(sum);
+        }
+        int[] order = new int[cols];
+        for (int j = 0; j < cols; j++) {
+            order[j] = j;
+        }
+        for (int i = 1; i < cols; i++) {
+            int key = order[i];
+            int j = i - 1;
+            while (j >= 0 && sigma[order[j]] < sigma[key]) {
+                order[j + 1] = order[j];
+                j--;
+            }
+            order[j + 1] = key;
+        }
+
+        int uCols = fullMatrices ? m : k;
+        int vtRows = fullMatrices ? n : k;
+        double[] s = new double[k];
+        double[] u = new double[m * uCols];
+        double[] vt = new double[vtRows * n];
+
+        for (int j = 0; j < k; j++) {
+            int idx = order[j];
+            double sig = sigma[idx];
+            s[j] = sig;
+            if (!transposed) {
+                if (sig > 0.0) {
+                    for (int i = 0; i < m; i++) {
+                        u[i * uCols + j] = b[i * cols + idx] / sig;
+                    }
+                }
+                for (int i = 0; i < n; i++) {
+                    vt[j * n + i] = v[i * cols + idx];
+                }
+            } else {
+                for (int i = 0; i < m; i++) {
+                    u[i * uCols + j] = v[i * cols + idx];
+                }
+                if (sig > 0.0) {
+                    for (int i = 0; i < n; i++) {
+                        vt[j * n + i] = b[i * cols + idx] / sig;
+                    }
+                }
+            }
+        }
+
+        // Handle zero singular values: fill orthonormal columns/rows.
+        fillOrthonormalColumns(u, m, uCols);
+        fillOrthonormalRows(vt, vtRows, n);
+
+        if (fullMatrices) {
+            if (!transposed) {
+                completeColumns(u, m, uCols, k);
+            } else {
+                completeRows(vt, n, n, k);
+            }
+        }
+
+        return new SVDResult(u, s, vt, m, n);
+    }
+
+    /**
+     * SVD route B: FFM LAPACK dgesdd (double precision).
+     */
+    public static SVDResult svdLapack(double[] a, int m, int n, boolean fullMatrices) {
+        FfmOpenBlas.SvdResult r = FfmOpenBlas.dgesdd(a, m, n, fullMatrices);
+        return new SVDResult(r.u, r.s, r.vt, m, n);
+    }
+
+    /** Minimum dimension at which the hybrid route switches to LAPACK. */
+    public static final int HYBRID_LAPACK_THRESHOLD = 64;
+
+    /**
+     * SVD route C: hybrid (Jacobi for small matrices, LAPACK when available and large).
+     */
+    public static SVDResult svdHybrid(double[] a, int m, int n, boolean fullMatrices) {
+        if (Math.min(m, n) >= HYBRID_LAPACK_THRESHOLD && FfmOpenBlas.isLapackAvailable()) {
+            return svdLapack(a, m, n, fullMatrices);
+        }
+        return svdJacobi(a, m, n, fullMatrices);
+    }
+
+    /**
+     * SVD route A (fp32): one-sided Jacobi, pure Java scalar.
+     */
+    public static SVDResultF svdJacobi(float[] a, int m, int n, boolean fullMatrices) {
+        if (a.length != m * n) {
+            throw new IllegalArgumentException("Array size mismatch");
+        }
+        int k = Math.min(m, n);
+        boolean transposed = m < n;
+        int rows = transposed ? n : m;
+        int cols = transposed ? m : n;
+
+        float[] b = new float[rows * cols];
+        if (transposed) {
+            for (int i = 0; i < m; i++) {
+                for (int j = 0; j < n; j++) {
+                    b[j * m + i] = a[i * n + j];
+                }
+            }
+        } else {
+            System.arraycopy(a, 0, b, 0, m * n);
+        }
+
+        float[] v = new float[cols * cols];
+        for (int i = 0; i < cols; i++) {
+            v[i * cols + i] = 1.0f;
+        }
+
+        final float eps = 1e-7f;
+        final int maxSweeps = 60;
+        for (int sweep = 0; sweep < maxSweeps; sweep++) {
+            boolean converged = true;
+            for (int p = 0; p < cols - 1; p++) {
+                for (int q = p + 1; q < cols; q++) {
+                    float alpha = 0.0f, beta = 0.0f, gamma = 0.0f;
+                    for (int i = 0; i < rows; i++) {
+                        float bp = b[i * cols + p];
+                        float bq = b[i * cols + q];
+                        alpha += bp * bp;
+                        beta += bq * bq;
+                        gamma += bp * bq;
+                    }
+                    if (alpha == 0.0f || beta == 0.0f) {
+                        continue;
+                    }
+                    if (Math.abs(gamma) <= eps * (float) Math.sqrt(alpha * beta)) {
+                        continue;
+                    }
+                    converged = false;
+                    float zeta = (beta - alpha) / (2.0f * gamma);
+                    float t = (zeta == 0.0f) ? 1.0f
+                            : (float) (Math.signum(zeta) / (Math.abs(zeta) + Math.sqrt(1.0 + (double) zeta * zeta)));
+                    float c = (float) (1.0 / Math.sqrt(1.0 + (double) t * t));
+                    float srot = c * t;
+                    for (int i = 0; i < rows; i++) {
+                        float bp = b[i * cols + p];
+                        float bq = b[i * cols + q];
+                        b[i * cols + p] = c * bp - srot * bq;
+                        b[i * cols + q] = srot * bp + c * bq;
+                    }
+                    for (int i = 0; i < cols; i++) {
+                        float vp = v[i * cols + p];
+                        float vq = v[i * cols + q];
+                        v[i * cols + p] = c * vp - srot * vq;
+                        v[i * cols + q] = srot * vp + c * vq;
+                    }
+                }
+            }
+            if (converged) {
+                break;
+            }
+        }
+
+        float[] sigma = new float[cols];
+        for (int j = 0; j < cols; j++) {
+            float sum = 0.0f;
+            for (int i = 0; i < rows; i++) {
+                float x = b[i * cols + j];
+                sum += x * x;
+            }
+            sigma[j] = (float) Math.sqrt(sum);
+        }
+        int[] order = new int[cols];
+        for (int j = 0; j < cols; j++) {
+            order[j] = j;
+        }
+        for (int i = 1; i < cols; i++) {
+            int key = order[i];
+            int j = i - 1;
+            while (j >= 0 && sigma[order[j]] < sigma[key]) {
+                order[j + 1] = order[j];
+                j--;
+            }
+            order[j + 1] = key;
+        }
+
+        int uCols = fullMatrices ? m : k;
+        int vtRows = fullMatrices ? n : k;
+        float[] s = new float[k];
+        float[] u = new float[m * uCols];
+        float[] vt = new float[vtRows * n];
+
+        for (int j = 0; j < k; j++) {
+            int idx = order[j];
+            float sig = sigma[idx];
+            s[j] = sig;
+            if (!transposed) {
+                if (sig > 0.0f) {
+                    for (int i = 0; i < m; i++) {
+                        u[i * uCols + j] = b[i * cols + idx] / sig;
+                    }
+                }
+                for (int i = 0; i < n; i++) {
+                    vt[j * n + i] = v[i * cols + idx];
+                }
+            } else {
+                for (int i = 0; i < m; i++) {
+                    u[i * uCols + j] = v[i * cols + idx];
+                }
+                if (sig > 0.0f) {
+                    for (int i = 0; i < n; i++) {
+                        vt[j * n + i] = b[i * cols + idx] / sig;
+                    }
+                }
+            }
+        }
+
+        fillOrthonormalColumnsF(u, m, uCols);
+        fillOrthonormalRowsF(vt, vtRows, n);
+
+        if (fullMatrices) {
+            if (!transposed) {
+                completeColumnsF(u, m, uCols, k);
+            } else {
+                completeRowsF(vt, n, n, k);
+            }
+        }
+
+        return new SVDResultF(u, s, vt, m, n);
+    }
+
+    /**
+     * SVD route B (fp32): FFM LAPACK sgesdd.
+     */
+    public static SVDResultF svdLapack(float[] a, int m, int n, boolean fullMatrices) {
+        FfmOpenBlas.SvdResultF r = FfmOpenBlas.sgesdd(a, m, n, fullMatrices);
+        return new SVDResultF(r.u, r.s, r.vt, m, n);
+    }
+
+    /** SVD route C (fp32): hybrid Jacobi/LAPACK. */
+    public static SVDResultF svdHybrid(float[] a, int m, int n, boolean fullMatrices) {
+        if (Math.min(m, n) >= HYBRID_LAPACK_THRESHOLD && FfmOpenBlas.isLapackAvailable()) {
+            return svdLapack(a, m, n, fullMatrices);
+        }
+        return svdJacobi(a, m, n, fullMatrices);
+    }
+
+    // ---- orthonormal completion helpers ----
+
+    private static void fillOrthonormalColumns(double[] u, int rows, int cols) {
+        for (int col = 0; col < cols; col++) {
+            double norm = 0.0;
+            for (int r = 0; r < rows; r++) {
+                double x = u[r * cols + col];
+                norm += x * x;
+            }
+            norm = Math.sqrt(norm);
+            if (norm > 1e-12) {
+                if (Math.abs(norm - 1.0) > 1e-12) {
+                    for (int r = 0; r < rows; r++) {
+                        u[r * cols + col] /= norm;
+                    }
+                }
+                continue;
+            }
+            completeOneColumn(u, rows, cols, col);
+        }
+    }
+
+    private static void completeOneColumn(double[] u, int rows, int cols, int col) {
+        double[] cand = new double[rows];
+        for (int e = 0; e < rows; e++) {
+            java.util.Arrays.fill(cand, 0.0);
+            cand[e] = 1.0;
+            for (int c = 0; c < col; c++) {
+                double dot = 0.0;
+                for (int r = 0; r < rows; r++) {
+                    dot += u[r * cols + c] * cand[r];
+                }
+                for (int r = 0; r < rows; r++) {
+                    cand[r] -= dot * u[r * cols + c];
+                }
+            }
+            double norm = 0.0;
+            for (double x : cand) {
+                norm += x * x;
+            }
+            norm = Math.sqrt(norm);
+            if (norm > 1e-10) {
+                for (int r = 0; r < rows; r++) {
+                    u[r * cols + col] = cand[r] / norm;
+                }
+                return;
+            }
+        }
+    }
+
+    private static void fillOrthonormalRows(double[] vt, int rows, int cols) {
+        for (int row = 0; row < rows; row++) {
+            double norm = 0.0;
+            for (int c = 0; c < cols; c++) {
+                double x = vt[row * cols + c];
+                norm += x * x;
+            }
+            norm = Math.sqrt(norm);
+            if (norm > 1e-12) {
+                if (Math.abs(norm - 1.0) > 1e-12) {
+                    for (int c = 0; c < cols; c++) {
+                        vt[row * cols + c] /= norm;
+                    }
+                }
+                continue;
+            }
+            completeOneRow(vt, rows, cols, row);
+        }
+    }
+
+    private static void completeOneRow(double[] vt, int rows, int cols, int row) {
+        double[] cand = new double[cols];
+        for (int e = 0; e < cols; e++) {
+            java.util.Arrays.fill(cand, 0.0);
+            cand[e] = 1.0;
+            for (int r = 0; r < row; r++) {
+                double dot = 0.0;
+                for (int c = 0; c < cols; c++) {
+                    dot += vt[r * cols + c] * cand[c];
+                }
+                for (int c = 0; c < cols; c++) {
+                    cand[c] -= dot * vt[r * cols + c];
+                }
+            }
+            double norm = 0.0;
+            for (double x : cand) {
+                norm += x * x;
+            }
+            norm = Math.sqrt(norm);
+            if (norm > 1e-10) {
+                for (int c = 0; c < cols; c++) {
+                    vt[row * cols + c] = cand[c] / norm;
+                }
+                return;
+            }
+        }
+    }
+
+    private static void completeColumns(double[] u, int rows, int cols, int validCols) {
+        int e = 0;
+        for (int col = validCols; col < cols; col++) {
+            double[] cand = new double[rows];
+            while (e < rows) {
+                java.util.Arrays.fill(cand, 0.0);
+                cand[e++] = 1.0;
+                for (int c = 0; c < col; c++) {
+                    double dot = 0.0;
+                    for (int r = 0; r < rows; r++) {
+                        dot += u[r * cols + c] * cand[r];
+                    }
+                    for (int r = 0; r < rows; r++) {
+                        cand[r] -= dot * u[r * cols + c];
+                    }
+                }
+                double norm = 0.0;
+                for (double x : cand) {
+                    norm += x * x;
+                }
+                norm = Math.sqrt(norm);
+                if (norm > 1e-10) {
+                    for (int r = 0; r < rows; r++) {
+                        u[r * cols + col] = cand[r] / norm;
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    private static void completeRows(double[] vt, int cols, int rows, int validRows) {
+        int e = 0;
+        for (int row = validRows; row < rows; row++) {
+            double[] cand = new double[cols];
+            while (e < cols) {
+                java.util.Arrays.fill(cand, 0.0);
+                cand[e++] = 1.0;
+                for (int r = 0; r < row; r++) {
+                    double dot = 0.0;
+                    for (int c = 0; c < cols; c++) {
+                        dot += vt[r * cols + c] * cand[c];
+                    }
+                    for (int c = 0; c < cols; c++) {
+                        cand[c] -= dot * vt[r * cols + c];
+                    }
+                }
+                double norm = 0.0;
+                for (double x : cand) {
+                    norm += x * x;
+                }
+                norm = Math.sqrt(norm);
+                if (norm > 1e-10) {
+                    for (int c = 0; c < cols; c++) {
+                        vt[row * cols + c] = cand[c] / norm;
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    private static void fillOrthonormalColumnsF(float[] u, int rows, int cols) {
+        for (int col = 0; col < cols; col++) {
+            double norm = 0.0;
+            for (int r = 0; r < rows; r++) {
+                double x = u[r * cols + col];
+                norm += x * x;
+            }
+            norm = Math.sqrt(norm);
+            if (norm > 1e-8) {
+                if (Math.abs(norm - 1.0) > 1e-8) {
+                    for (int r = 0; r < rows; r++) {
+                        u[r * cols + col] = (float) (u[r * cols + col] / norm);
+                    }
+                }
+                continue;
+            }
+            completeOneColumnF(u, rows, cols, col);
+        }
+    }
+
+    private static void completeOneColumnF(float[] u, int rows, int cols, int col) {
+        double[] cand = new double[rows];
+        for (int e = 0; e < rows; e++) {
+            java.util.Arrays.fill(cand, 0.0);
+            cand[e] = 1.0;
+            for (int c = 0; c < col; c++) {
+                double dot = 0.0;
+                for (int r = 0; r < rows; r++) {
+                    dot += u[r * cols + c] * cand[r];
+                }
+                for (int r = 0; r < rows; r++) {
+                    cand[r] -= dot * u[r * cols + c];
+                }
+            }
+            double norm = 0.0;
+            for (double x : cand) {
+                norm += x * x;
+            }
+            norm = Math.sqrt(norm);
+            if (norm > 1e-8) {
+                for (int r = 0; r < rows; r++) {
+                    u[r * cols + col] = (float) (cand[r] / norm);
+                }
+                return;
+            }
+        }
+    }
+
+    private static void fillOrthonormalRowsF(float[] vt, int rows, int cols) {
+        for (int row = 0; row < rows; row++) {
+            double norm = 0.0;
+            for (int c = 0; c < cols; c++) {
+                double x = vt[row * cols + c];
+                norm += x * x;
+            }
+            norm = Math.sqrt(norm);
+            if (norm > 1e-8) {
+                if (Math.abs(norm - 1.0) > 1e-8) {
+                    for (int c = 0; c < cols; c++) {
+                        vt[row * cols + c] = (float) (vt[row * cols + c] / norm);
+                    }
+                }
+                continue;
+            }
+            completeOneRowF(vt, rows, cols, row);
+        }
+    }
+
+    private static void completeOneRowF(float[] vt, int rows, int cols, int row) {
+        double[] cand = new double[cols];
+        for (int e = 0; e < cols; e++) {
+            java.util.Arrays.fill(cand, 0.0);
+            cand[e] = 1.0;
+            for (int r = 0; r < row; r++) {
+                double dot = 0.0;
+                for (int c = 0; c < cols; c++) {
+                    dot += vt[r * cols + c] * cand[c];
+                }
+                for (int c = 0; c < cols; c++) {
+                    cand[c] -= dot * vt[r * cols + c];
+                }
+            }
+            double norm = 0.0;
+            for (double x : cand) {
+                norm += x * x;
+            }
+            norm = Math.sqrt(norm);
+            if (norm > 1e-8) {
+                for (int c = 0; c < cols; c++) {
+                    vt[row * cols + c] = (float) (cand[c] / norm);
+                }
+                return;
+            }
+        }
+    }
+
+    private static void completeColumnsF(float[] u, int rows, int cols, int validCols) {
+        int e = 0;
+        for (int col = validCols; col < cols; col++) {
+            double[] cand = new double[rows];
+            while (e < rows) {
+                java.util.Arrays.fill(cand, 0.0);
+                cand[e++] = 1.0;
+                for (int c = 0; c < col; c++) {
+                    double dot = 0.0;
+                    for (int r = 0; r < rows; r++) {
+                        dot += u[r * cols + c] * cand[r];
+                    }
+                    for (int r = 0; r < rows; r++) {
+                        cand[r] -= dot * u[r * cols + c];
+                    }
+                }
+                double norm = 0.0;
+                for (double x : cand) {
+                    norm += x * x;
+                }
+                norm = Math.sqrt(norm);
+                if (norm > 1e-8) {
+                    for (int r = 0; r < rows; r++) {
+                        u[r * cols + col] = (float) (cand[r] / norm);
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    private static void completeRowsF(float[] vt, int cols, int rows, int validRows) {
+        int e = 0;
+        for (int row = validRows; row < rows; row++) {
+            double[] cand = new double[cols];
+            while (e < cols) {
+                java.util.Arrays.fill(cand, 0.0);
+                cand[e++] = 1.0;
+                for (int r = 0; r < row; r++) {
+                    double dot = 0.0;
+                    for (int c = 0; c < cols; c++) {
+                        dot += vt[r * cols + c] * cand[c];
+                    }
+                    for (int c = 0; c < cols; c++) {
+                        cand[c] -= dot * vt[r * cols + c];
+                    }
+                }
+                double norm = 0.0;
+                for (double x : cand) {
+                    norm += x * x;
+                }
+                norm = Math.sqrt(norm);
+                if (norm > 1e-8) {
+                    for (int c = 0; c < cols; c++) {
+                        vt[row * cols + c] = (float) (cand[c] / norm);
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+
 }
