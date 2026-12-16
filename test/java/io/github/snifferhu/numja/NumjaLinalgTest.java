@@ -170,4 +170,148 @@ class NumjaLinalgTest {
         }
         return t;
     }
+
+    // ==================== fp32 (float) tests ====================
+
+    private static final float TOL_F32 = 1e-5f;
+
+    @Test
+    void testLUReconstructionF32() {
+        int n = 50;
+        float[] a = randomMatrixF32(n, n, 42);
+        NumjaLinalg.LUResultF lu = NumjaLinalg.lu(Arrays.copyOf(a, a.length), n, n);
+
+        float[] l = lu.getL();
+        float[] u = lu.getU();
+        int[] perm = lu.getPerm();
+
+        float[] plu = matmulF32(l, u, n, n, n);
+        float[] reconstructed = new float[n * n];
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < n; j++) {
+                reconstructed[perm[i] * n + j] = plu[i * n + j];
+            }
+        }
+
+        float maxErr = 0;
+        for (int i = 0; i < n * n; i++) {
+            maxErr = Math.max(maxErr, Math.abs(reconstructed[i] - a[i]));
+        }
+        assertTrue(maxErr < TOL_F32, "LU fp32 reconstruction error: " + maxErr);
+    }
+
+    @Test
+    void testQRReconstructionF32() {
+        int m = 40, n = 30;
+        float[] a = randomMatrixF32(m, n, 123);
+        NumjaLinalg.QRResultF qr = NumjaLinalg.qr(Arrays.copyOf(a, a.length), m, n);
+
+        float[] q = qr.getQ();
+        float[] r = qr.getR();
+
+        float[] qrResult = matmulF32(q, r, m, m, n);
+
+        float maxErr = 0;
+        for (int i = 0; i < m * n; i++) {
+            maxErr = Math.max(maxErr, Math.abs(qrResult[i] - a[i]));
+        }
+        assertTrue(maxErr < TOL_F32, "QR fp32 reconstruction error: " + maxErr);
+
+        float[] qt = transposeF32(q, m, m);
+        float[] qtq = matmulF32(qt, q, m, m, m);
+        for (int i = 0; i < m; i++) {
+            for (int j = 0; j < m; j++) {
+                float expected = (i == j) ? 1.0f : 0.0f;
+                float err = Math.abs(qtq[i * m + j] - expected);
+                assertTrue(err < TOL_F32, "Q fp32 orthogonality error at (" + i + "," + j + "): " + err);
+            }
+        }
+    }
+
+    @Test
+    void testCholeskyReconstructionF32() {
+        int n = 40;
+        float[] a = symmetricPositiveDefiniteF32(n, 456);
+        float[] l = NumjaLinalg.cholesky(a, n);
+
+        float[] lt = transposeF32(l, n, n);
+        float[] reconstructed = matmulF32(l, lt, n, n, n);
+
+        float maxErr = 0;
+        for (int i = 0; i < n * n; i++) {
+            maxErr = Math.max(maxErr, Math.abs(reconstructed[i] - a[i]));
+        }
+        assertTrue(maxErr < TOL_F32, "Cholesky fp32 reconstruction error: " + maxErr);
+    }
+
+    @Test
+    void testLUSingularF32() {
+        int n = 3;
+        float[] a = {1, 2, 3, 2, 4, 6, 3, 6, 9};
+        assertThrows(IllegalArgumentException.class, () -> NumjaLinalg.lu(a, n, n));
+    }
+
+    @Test
+    void testCholeskyNonPositiveDefiniteF32() {
+        int n = 3;
+        float[] a = {1, 2, 3, 2, 1, 4, 3, 4, 1};
+        assertThrows(IllegalArgumentException.class, () -> NumjaLinalg.cholesky(a, n));
+    }
+
+    // ==================== fp32 helpers ====================
+
+    private static float[] randomMatrixF32(int m, int n, long seed) {
+        Random rng = new Random(seed);
+        float[] a = new float[m * n];
+        for (int i = 0; i < a.length; i++) a[i] = (float) rng.nextGaussian();
+        return a;
+    }
+
+    private static float[] symmetricPositiveDefiniteF32(int n, long seed) {
+        Random rng = new Random(seed);
+        float[] a = new float[n * n];
+        float[] b = new float[n * n];
+        for (int i = 0; i < b.length; i++) b[i] = (float) rng.nextGaussian();
+
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < n; j++) {
+                float sum = 0;
+                for (int k = 0; k < n; k++) {
+                    sum += b[i * n + k] * b[j * n + k];
+                }
+                a[i * n + j] = sum;
+            }
+            a[i * n + i] += n;
+        }
+        // Normalize so entries are O(1): fp32 absolute tolerance 1e-5 is only
+        // meaningful for O(1)-scaled matrices (fp32 has ~7 decimal digits).
+        float maxAbs = 0;
+        for (int i = 0; i < a.length; i++) maxAbs = Math.max(maxAbs, Math.abs(a[i]));
+        float inv = 1.0f / maxAbs;
+        for (int i = 0; i < a.length; i++) a[i] *= inv;
+        return a;
+    }
+
+    private static float[] matmulF32(float[] a, float[] b, int m, int k, int n) {
+        float[] c = new float[m * n];
+        for (int i = 0; i < m; i++) {
+            for (int p = 0; p < k; p++) {
+                float aip = a[i * k + p];
+                for (int j = 0; j < n; j++) {
+                    c[i * n + j] += aip * b[p * n + j];
+                }
+            }
+        }
+        return c;
+    }
+
+    private static float[] transposeF32(float[] a, int m, int n) {
+        float[] t = new float[m * n];
+        for (int i = 0; i < m; i++) {
+            for (int j = 0; j < n; j++) {
+                t[j * m + i] = a[i * n + j];
+            }
+        }
+        return t;
+    }
 }
